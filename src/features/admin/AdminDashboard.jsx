@@ -148,6 +148,7 @@ const AdminDashboard = () => {
     const [constraintProductsError, setConstraintProductsError] = useState(false);
     const [constraintProductsReload, setConstraintProductsReload] = useState(0);
     const [selectedConstraintType, setSelectedConstraintType] = useState('lock');
+    const dailyInventoryType = orderTypes.find(type => /يومي|daily/i.test(type.name || ''));
     const [loadingProducts, setLoadingProducts] = useState(false);
     const [linkStatus, setLinkStatus] = useState({}); // { ryad: true, other: false }
     const [potentialMatches, setPotentialMatches] = useState([]); // Products with same name but no linkId/different linkId
@@ -321,14 +322,16 @@ const AdminDashboard = () => {
 
     // Load product choices only while the product constraints section is open.
     useEffect(() => {
-        if (activeTab !== 'constraints' || constraintSection !== 'products') return undefined;
+        if (activeTab !== 'constraints' || constraintSection !== 'products' || !dailyInventoryType?.id) return undefined;
         let active = true;
         setConstraintProductsLoading(true);
         setConstraintProductsError(false);
         getDocs(query(collection(db, 'products'), where('city', '==', selectedCity)))
             .then(snapshot => {
                 if (active) {
-                    setConstraintProducts(snapshot.docs.map(product => ({ id: product.id, ...product.data() })));
+                    setConstraintProducts(snapshot.docs
+                        .map(product => ({ id: product.id, ...product.data() }))
+                        .filter(product => product.typeId === dailyInventoryType.id));
                     setConstraintProductsCity(selectedCity);
                 }
             })
@@ -340,7 +343,7 @@ const AdminDashboard = () => {
                 if (active) setConstraintProductsLoading(false);
             });
         return () => { active = false; };
-    }, [activeTab, constraintSection, selectedCity, constraintProductsReload]);
+    }, [activeTab, constraintSection, selectedCity, dailyInventoryType?.id, constraintProductsReload]);
 
     // 3. Fetch Daily Report Dates (Preserving Timestamp)
     useEffect(() => {
@@ -1667,7 +1670,7 @@ const handleSave = async (e) => {
                                 </div>
                             )}
                             {!constraintProductsLoading && !constraintProductsError && constraintProductsCity === selectedCity && (
-                                <ColumnConstraintsManager branches={branches} items={constraintProducts} city={selectedCity} selectedType={selectedConstraintType} />
+                                <ColumnConstraintsManager branches={branches} items={constraintProducts} city={selectedCity} selectedType={selectedConstraintType} productTypeId={dailyInventoryType?.id} />
                             )}
                         </div>
                     ) : (

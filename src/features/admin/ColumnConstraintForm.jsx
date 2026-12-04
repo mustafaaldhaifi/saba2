@@ -16,7 +16,7 @@ import {
  * تقوم بتنظيف وتنسيق الكائن قبل إرساله لقواعد البيانات
  */
 export const cleanConstraintPayload = (rawForm, allBranches = [], allItems = []) => {
-  const { name, selectedCity,action, dates, selectedBranchIds, selectedItemIds, globalLockColumns, itemConfigurations, weeklySharedProducts, weeklyBranchUsed } = rawForm;
+  const { name, selectedCity, productTypeId, action, dates, selectedBranchIds, selectedItemIds, globalLockColumns, itemConfigurations, weeklySharedProducts, weeklyBranchUsed } = rawForm;
 
   // الحصة الأسبوعية: document منفصل لكل فرع (هيكل a.json)
   if (action === "weekly_quota") {
@@ -30,6 +30,7 @@ export const cleanConstraintPayload = (rawForm, allBranches = [], allItems = [])
       .map((branchId) => ({
         name: name?.trim() || "قيد بدون عنوان",
         selectedCity:selectedCity,
+        productTypeId,
         action: "weekly_quota",
         branchId,
         products: sharedEntries.map(([productId, v]) => ({
@@ -133,6 +134,7 @@ export const cleanConstraintPayload = (rawForm, allBranches = [], allItems = [])
   return {
     name: name?.trim() || "قيد بدون عنوان",
     selectedCity,
+    productTypeId,
     action,
     dates: cleanedDates,
     branchIds: cleanedBranchIds,
@@ -155,6 +157,7 @@ const ConstraintFormModal = ({
   onClose,
   editingConstraint,
   selectedCity,
+  productTypeId,
   initialAction = 'lock',
   branches = [],
   items = []
@@ -515,6 +518,7 @@ const handleDefaultValueChange = (itemId, field, value) => {
       {
         name,
         selectedCity,
+        productTypeId,
         action,
         dates,
         selectedBranchIds,
@@ -612,6 +616,12 @@ onClose();
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div>
+            <label htmlFor="constraint-product-type" style={labelStyle}>النوع:</label>
+            <select id="constraint-product-type" defaultValue={productTypeId || ''} style={inputStyle}>
+              <option value={productTypeId || ''}>الجرد اليومي</option>
+            </select>
+          </div>
           {/* تسمية القيد */}
           <div>
             <label style={labelStyle}>تسمية القيد (Constraint Name): *</label>
@@ -1051,7 +1061,7 @@ onClose();
  * 2. Open the existing form for creation or editing.
  * 3. Filter rules by city and selected type, then render their details.
  */
-export default function ColumnConstraintsManager({ branches = [], items = [], city, selectedType = 'lock' }) {
+export default function ColumnConstraintsManager({ branches = [], items = [], city, selectedType = 'lock', productTypeId }) {
   // STEP 1: Read the current rules from Firestore.
   const [constraints, setConstraints] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -1315,6 +1325,7 @@ export default function ColumnConstraintsManager({ branches = [], items = [], ci
         isOpen={isModalOpen}
         selectedCity={city}
         initialAction={selectedType}
+        productTypeId={productTypeId}
         onClose={() => setIsModalOpen(false)}
         editingConstraint={editingConstraint}
         branches={branches}
