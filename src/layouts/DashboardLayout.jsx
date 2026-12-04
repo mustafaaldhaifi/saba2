@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { logoutUser } from '../features/auth/authService';
 import { auth } from '../config/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
+import { activityPaths } from '../routes/activityPaths';
 
 /**
  * Render the dashboard shell and navigate between its existing sections.
@@ -15,7 +16,7 @@ const DashboardLayout = ({ children, title, role }) => {
     const navigate = useNavigate();
     const location = useLocation();
     const constraintLocationKey = location.pathname + location.search;
-    const isConstraintsLocation = location.pathname === '/admin' && new URLSearchParams(location.search).get('tab') === 'constraints';
+    const isConstraintsLocation = location.pathname === activityPaths.dashboard && new URLSearchParams(location.search).get('tab') === 'constraints';
     const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Mobile state
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false); // Desktop state
     const [constraintsMenuState, setConstraintsMenuState] = useState({ locationKey: constraintLocationKey, expanded: isConstraintsLocation });
@@ -79,7 +80,7 @@ const DashboardLayout = ({ children, title, role }) => {
     const handleLogout = async () => {
         if (window.confirm('هل أنت متأكد أنك تريد تسجيل الخروج؟')) {
             await logoutUser();
-            navigate('/login');
+            navigate(activityPaths.login);
         }
     };
 
@@ -92,7 +93,7 @@ const DashboardLayout = ({ children, title, role }) => {
     };
 
     // STEP 2: Keep both constraint sections under the existing sidebar item.
-    const menuItems = role === 'admin' ? [
+    const legacyMenuItems = role === 'admin' ? [
         { label: 'الاستبيانات', path: '/admin/surveys', icon: '📝' },
         { label: 'الرئيسية', path: '/admin', icon: '🏠' },
         { label: 'إدارة المنتجات', path: '/admin?tab=products', icon: '📦' },
@@ -108,6 +109,14 @@ const DashboardLayout = ({ children, title, role }) => {
         { label: 'الطلبات', path: '/branch/orders', icon: '📦' },
     ];
 
+    const canonicalPath = path => path.replace(/^\/admin(?=\/|\?|$)/, activityPaths.dashboard)
+        .replace(/^\/branch(?=\/|\?|$)/, activityPaths.branch);
+    const menuItems = legacyMenuItems.map(item => ({
+        ...item,
+        path: canonicalPath(item.path),
+        children: item.children?.map(child => ({ ...child, path: canonicalPath(child.path) })),
+    }));
+
     const isItemActive = (item) => {
         if (item.children) return isConstraintsLocation;
         if (item.section) {
@@ -117,8 +126,8 @@ const DashboardLayout = ({ children, title, role }) => {
         if (item.path.includes('?')) {
             return location.pathname + location.search === item.path;
         }
-        if (item.path === '/admin') {
-            return location.pathname === '/admin' && !location.search;
+        if (item.path === activityPaths.dashboard) {
+            return location.pathname === activityPaths.dashboard && !location.search;
         }
         return location.pathname === item.path;
     };

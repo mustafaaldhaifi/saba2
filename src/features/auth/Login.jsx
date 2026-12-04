@@ -3,6 +3,7 @@ import { browserLocalPersistence, browserSessionPersistence, setPersistence, sig
 import { getDocs, collection } from "firebase/firestore";
 import { useNavigate } from 'react-router-dom';
 import { auth, db } from '../../config/firebase';
+import { activityPaths } from '../../routes/activityPaths';
 
 /**
  * Show the account form after checking for a restored Firebase session.
@@ -60,7 +61,7 @@ const Login = () => {
             if (!active) return;
             const user = auth.currentUser;
             if (user) {
-                navigate(user.email?.toLowerCase() === 'admin@saba321.com' ? '/admin' : '/branch', { replace: true });
+                navigate(user.email?.toLowerCase() === 'admin@saba321.com' ? activityPaths.dashboard : activityPaths.branch, { replace: true });
             } else {
                 setCheckingSession(false);
             }
@@ -104,9 +105,9 @@ const Login = () => {
             }
 
             if (selectedBranch.toLowerCase() === 'admin') {
-                navigate('/admin');
+                navigate(activityPaths.dashboard);
             } else {
-                navigate('/branch');
+                navigate(activityPaths.branch);
             }
         } catch (err) {
             // STEP 4: Keep the form available when authentication fails.

@@ -10,6 +10,7 @@ import ColumnConstraintsManager from "./ColumnConstraintForm";
 import DailyInventoryConstraint from './DailyInventoryConstraint';
 import { CONSTRAINT_CATEGORIES } from './constraintCategories';
 import { reportBranchesForCity, sortReportBranches } from './reportBranches';
+import { activityPaths } from '../../routes/activityPaths';
 
 // Helper: Calculate Remaining Stock
 // Helper: Calculate Remaining Stock
@@ -106,7 +107,7 @@ const AdminDashboard = () => {
 
     const setActiveTab = (tab) => {
         setActiveTabState(tab);
-        navigate(`/admin${tab === 'home' ? '' : `?tab=${tab}`}`);
+        navigate(`${activityPaths.dashboard}${tab === 'home' ? '' : `?tab=${tab}`}`);
     };
 
     const handleOpenCorrection = (product) => {
