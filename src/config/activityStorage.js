@@ -1,10 +1,32 @@
 import { activityId } from './activity.js';
 
-const keyFor = key => `saba-react:activity:${encodeURIComponent(activityId)}:${key}`;
+const keyFor = key => `${encodeURIComponent(activityId)}:${key}`;
+const previousKeyFor = key => `saba-react:activity:${encodeURIComponent(activityId)}:${key}`;
+
+const directValue = raw => {
+    try {
+        const entry = JSON.parse(raw);
+        if (entry && !Array.isArray(entry) && typeof entry === 'object' &&
+            Object.keys(entry).length === 2 && 'activityId' in entry && typeof entry.value === 'string') {
+            return entry.activityId === activityId ? entry.value : null;
+        }
+    } catch { /* Plain strings and existing JSON data are already in the expected format. */ }
+    return raw;
+};
 
 export const activityStorage = {
     getItem(key) {
-        let raw = localStorage.getItem(keyFor(key));
+        const raw = localStorage.getItem(keyFor(key));
+        if (raw === null) {
+            const previous = localStorage.getItem(previousKeyFor(key));
+            if (previous !== null) {
+                const value = directValue(previous);
+                if (value === null) return null;
+                localStorage.setItem(keyFor(key), value);
+                localStorage.removeItem(previousKeyFor(key));
+                return value;
+            }
+        }
         if (raw === null && key !== 'pass') {
             const legacy = localStorage.getItem(key);
             if (legacy !== null) {
@@ -12,28 +34,22 @@ export const activityStorage = {
                     const data = JSON.parse(legacy);
                     if (data && !Array.isArray(data) && data.activityId && data.activityId !== activityId) return null;
                 } catch { /* Plain strings and malformed old caches keep their original behavior. */ }
-                this.setItem(key, legacy);
+                localStorage.setItem(keyFor(key), legacy);
                 localStorage.removeItem(key);
-                raw = localStorage.getItem(keyFor(key));
+                return legacy;
             }
         }
         if (raw === null) return null;
-        try {
-            const entry = JSON.parse(raw);
-            // One-time conversion of values written by the previous storage format.
-            if (entry && !Array.isArray(entry) && typeof entry === 'object' &&
-                Object.keys(entry).length === 2 && 'activityId' in entry && typeof entry.value === 'string') {
-                if (entry.activityId !== activityId) return null;
-                localStorage.setItem(keyFor(key), entry.value);
-                return entry.value;
-            }
-        } catch { /* Plain strings and existing JSON data are already in the expected format. */ }
-        return raw;
+        const value = directValue(raw);
+        if (value !== null && value !== raw) localStorage.setItem(keyFor(key), value);
+        return value;
     },
     setItem(key, value) {
         localStorage.setItem(keyFor(key), String(value));
     },
     removeItem(key) {
         localStorage.removeItem(keyFor(key));
+        localStorage.removeItem(previousKeyFor(key));
+        if (key !== 'pass') localStorage.removeItem(key);
     },
 };
