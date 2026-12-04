@@ -1,3 +1,4 @@
+import { withActivityId } from '../../config/activity.js';
 import { collection, doc, getDocs, query, runTransaction, serverTimestamp, Timestamp, where } from 'firebase/firestore';
 import { auth, db } from '../../config/firebase';
 
@@ -28,15 +29,15 @@ export const banBranch = async (branchId, message) => {
   await runTransaction(db, async (transaction) => {
     const [branch, item, attempt] = await Promise.all([transaction.get(branchRef), transaction.get(itemRef), transaction.get(attemptRef)]);
     if (!branch.exists() || branch.data().status === 'archived') throw new Error('الفرع غير متاح. حدّث الصفحة.');
-    if (attempt.data()?.status === 'active') transaction.update(attemptRef, { status: 'cancelled', closedAt: serverTimestamp() });
-    if (!item.exists()) transaction.set(itemRef, { type: 'administrative', title: 'حظر إداري' });
-    transaction.update(branchRef, { ban: cleanMessage });
-    transaction.set(historyRef, {
+    if (attempt.data()?.status === 'active') transaction.update(attemptRef, withActivityId({ status: 'cancelled', closedAt: serverTimestamp() }));
+    if (!item.exists()) transaction.set(itemRef, withActivityId({ type: 'administrative', title: 'حظر إداري' }));
+    transaction.update(branchRef, withActivityId({ ban: cleanMessage }));
+    transaction.set(historyRef, withActivityId({
       branchId,
       banItemId: ADMIN_BAN_ITEM_ID,
       message: cleanMessage,
       bannedAt: serverTimestamp(),
-    });
+    }));
   });
 };
 
@@ -59,11 +60,11 @@ export const unbanBranch = async (branchId) => {
       ...legacyGrants.docs.map((item) => transaction.get(item.ref)),
     ]);
     if (!branch.exists() || branch.data().status === 'archived') throw new Error('الفرع غير متاح. حدّث الصفحة.');
-    if (attempt.data()?.status === 'active') transaction.update(attemptRef, { status: 'cancelled', closedAt: serverTimestamp() });
+    if (attempt.data()?.status === 'active') transaction.update(attemptRef, withActivityId({ status: 'cancelled', closedAt: serverTimestamp() }));
     grants.forEach((grant) => {
-      if (grant.exists() && !grant.data().cancelledAt) transaction.update(grant.ref, { cancelledAt: serverTimestamp() });
+      if (grant.exists() && !grant.data().cancelledAt) transaction.update(grant.ref, withActivityId({ cancelledAt: serverTimestamp() }));
     });
-    transaction.update(branchRef, { ban: null });
+    transaction.update(branchRef, withActivityId({ ban: null }));
   });
 };
 
@@ -97,15 +98,15 @@ export const grantBanAttempt = async (branchId, expiresAt) => {
     }
     const source = events.find((item) => item.data().message === branch.data().ban);
     if (!source) throw new Error('تعذر العثور على سجل الحظر الحالي لهذا الفرع.');
-    transaction.set(attemptRef, {
+    transaction.set(attemptRef, withActivityId({
       sourceBanId: source.id,
       expiresAt: Timestamp.fromDate(expiresAt),
       status: 'active',
       grantedAt: serverTimestamp(),
       grantedBy: auth.currentUser.uid,
       closedAt: null,
-    });
-    transaction.update(branchRef, { ban: null });
+    }));
+    transaction.update(branchRef, withActivityId({ ban: null }));
   });
 };
 
@@ -124,7 +125,7 @@ export const initializeBranchBans = async (branches) => {
     await runTransaction(db, async (transaction) => {
       const current = await transaction.get(branchRef);
       if (current.exists() && !Object.hasOwn(current.data(), 'ban')) {
-        transaction.update(branchRef, { ban: null });
+        transaction.update(branchRef, withActivityId({ ban: null }));
       }
     });
   }

@@ -1,3 +1,4 @@
+import { withActivityId } from '../../config/activity.js';
 import { db } from "../../config/firebase";
 import {
   collection,
@@ -37,19 +38,19 @@ export const subscribeToConstraints = (callback) => {
 
 // إضافة قيد جديد
 export const addConstraint = async (constraintData) => {
-  return await addDoc(collection(db, COLLECTION_NAME), {
+  return await addDoc(collection(db, COLLECTION_NAME), withActivityId({
     ...constraintData,
     createdAt: serverTimestamp()
-  });
+  }));
 };
 
 // تعديل قيد حالي
 export const updateConstraint = async (id, constraintData) => {
   const docRef = doc(db, COLLECTION_NAME, id);
-  return await updateDoc(docRef, {
+  return await updateDoc(docRef, withActivityId({
     ...constraintData,
     updatedAt: serverTimestamp()
-  });
+  }));
 };
 
 // حذف قيد
@@ -65,11 +66,11 @@ export const addWeeklyQuotaGroup = async (documents) => {
 
   documents.forEach((docData) => {
     const newRef = doc(colRef);
-    batch.set(newRef, {
+    batch.set(newRef, withActivityId({
       ...docData,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
-    });
+    }));
   });
 
   await batch.commit();
@@ -87,16 +88,16 @@ export const saveWeeklyQuotaGroup = async (documents, existingDocs = []) => {
   documents.forEach((docData) => {
     const existing = existingByBranch[docData.branchId];
     if (existing?.id) {
-      batch.update(doc(db, COLLECTION_NAME, existing.id), {
+      batch.update(doc(db, COLLECTION_NAME, existing.id), withActivityId({
         ...docData,
         updatedAt: serverTimestamp()
-      });
+      }));
     } else {
-      batch.set(doc(colRef), {
+      batch.set(doc(colRef), withActivityId({
         ...docData,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
-      });
+      }));
     }
   });
 

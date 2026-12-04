@@ -8,6 +8,9 @@ const { riyadhDate, shiftDate, lastOverdueDate, RIYADH_TIMEZONE } = require('./d
 
 initializeApp();
 
+const ACTIVITY_ID = 'saba-613a3';
+const withActivityId = data => ({ ...data, activityId: ACTIVITY_ID });
+
 const ADMIN_UID = 'z8B2PHGNnaRIRCqEsvesvE5IeAL2';
 const DOMAIN = 'saba321.com';
 
@@ -114,8 +117,8 @@ exports.manageBranch = onCall({ region: 'asia-east1', maxInstances: 10 }, async 
     }
     try {
       const reference = database.collection('branches').doc();
-      await reference.set({ name, loginName, city, hideDailyStockColumns, authUid: user.uid, status: 'active', ban: null,
-        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      await reference.set(withActivityId({ name, loginName, city, hideDailyStockColumns, authUid: user.uid, status: 'active', ban: null,
+        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }));
       return { id: reference.id, email };
     } catch (error) {
       await authentication.deleteUser(user.uid);
@@ -138,7 +141,7 @@ exports.manageBranch = onCall({ region: 'asia-east1', maxInstances: 10 }, async 
       ? request.data.hideDailyStockColumns : branch.hideDailyStockColumns === true;
     const loginName = cleanLoginName(branch.loginName || branch.name);
     await assertUniqueBranch(database, name, loginName, id);
-    await reference.update({ name, loginName, city, hideDailyStockColumns, updatedAt: FieldValue.serverTimestamp() });
+    await reference.update(withActivityId({ name, loginName, city, hideDailyStockColumns, updatedAt: FieldValue.serverTimestamp() }));
     return { id };
   }
 
@@ -146,8 +149,8 @@ exports.manageBranch = onCall({ region: 'asia-east1', maxInstances: 10 }, async 
   const user = await getBranchUser(authentication, branch);
   if (user && !user.disabled) await authentication.updateUser(user.uid, { disabled: true });
   if (user) await authentication.revokeRefreshTokens(user.uid);
-  await reference.update({ status: 'archived', archivedAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp() });
+  await reference.update(withActivityId({ status: 'archived', archivedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp() }));
   return { id, archived: true };
 });
 
@@ -177,21 +180,21 @@ exports.expireBanAttempts = onSchedule({ schedule: 'every 5 minutes', region: 'a
         if (reportDate) {
           const report = await transaction.get(database.collection('dailyReportsDates').doc(`${attempt.id}_5_${reportDate}`));
           if (report.data()?.createdAt?.toMillis() <= attemptDoc.data().expiresAt.toMillis()) {
-            transaction.update(attempt.ref, { status: 'used', closedAt: FieldValue.serverTimestamp() });
-            if (branch.data()?.ban === source.data().message) transaction.update(branchRef, { ban: null });
+            transaction.update(attempt.ref, withActivityId({ status: 'used', closedAt: FieldValue.serverTimestamp() }));
+            if (branch.data()?.ban === source.data().message) transaction.update(branchRef, withActivityId({ ban: null }));
             return;
           }
         }
-        transaction.update(attempt.ref, { status: 'expired', closedAt: FieldValue.serverTimestamp() });
+        transaction.update(attempt.ref, withActivityId({ status: 'expired', closedAt: FieldValue.serverTimestamp() }));
         // STEP 3: Keep another active reason intact if it replaced this attempt.
         if (branch.exists && branch.data().status !== 'archived' && branch.data().ban == null && source.exists) {
-          transaction.update(branchRef, { ban: source.data().message });
-          transaction.create(database.collection('bansHistory').doc(), {
+          transaction.update(branchRef, withActivityId({ ban: source.data().message }));
+          transaction.create(database.collection('bansHistory').doc(), withActivityId({
             branchId: attempt.id,
             banItemId: source.data().banItemId,
             message: source.data().message,
             bannedAt: FieldValue.serverTimestamp(),
-          });
+          }));
         }
       });
     } catch (error) {
@@ -230,7 +233,7 @@ exports.enforceDailyInventoryDeadline = onSchedule({ schedule: '0 0 * * *', time
     database.collection('bansHistory').where('banItemId', '==', DAILY_INVENTORY_ITEM_ID).get(),
     database.collection('banItems').doc(DAILY_INVENTORY_ITEM_ID).get(),
   ]);
-  if (!item.exists) await item.ref.set({ type: 'daily_inventory', title: 'طلبية الجرد اليومي' });
+  if (!item.exists) await item.ref.set(withActivityId({ type: 'daily_inventory', title: 'طلبية الجرد اليومي' }));
   const submitted = new Set(reports.docs.filter((report) => report.data().typeId === DAILY_INVENTORY_TYPE_ID)
     .map((report) => `${report.data().branchId}__${riyadhDate(report.data().date.toDate())}`));
   const alreadyBanned = new Set(history.docs.map((event) => event.id));
@@ -257,9 +260,9 @@ exports.enforceDailyInventoryDeadline = onSchedule({ schedule: '0 0 * * *', time
             currentBranch.data()?.status === 'archived' || typeof currentBranch.data()?.ban === 'string' ||
             attempt.data()?.status === 'active' || event.exists || report.exists) return;
         const message = `لم تُدخل طلبية الجرد اليومي بتاريخ ${date} خلال المهلة المحددة.`;
-        transaction.update(branchRef, { ban: message });
-        transaction.create(historyRef, { branchId: branch.id, banItemId: DAILY_INVENTORY_ITEM_ID,
-          message, bannedAt: FieldValue.serverTimestamp() });
+        transaction.update(branchRef, withActivityId({ ban: message }));
+        transaction.create(historyRef, withActivityId({ branchId: branch.id, banItemId: DAILY_INVENTORY_ITEM_ID,
+          message, bannedAt: FieldValue.serverTimestamp() }));
       });
     } catch (error) {
       console.error('Unable to enforce daily inventory deadline:', branch.id, date, error);

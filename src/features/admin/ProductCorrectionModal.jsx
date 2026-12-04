@@ -1,3 +1,4 @@
+import { withActivityId } from '../../config/activity.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, getDocs, getDoc, doc, runTransaction, Timestamp, serverTimestamp, orderBy, arrayUnion } from "firebase/firestore";
 import { db } from '../../config/firebase';
@@ -479,7 +480,7 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                 });
 
                 dailyRefs.forEach(({ ref, item }, idx) => {
-                    if (dailySnaps[idx].exists()) transaction.update(ref, drFields(item));
+                    if (dailySnaps[idx].exists()) transaction.update(ref, withActivityId(drFields(item)));
                 });
 
                 allMonthlyRefs.forEach(({ ref, monthItems }, i) => {
@@ -500,11 +501,11 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                         }
                         newDocData[dayKey] = buildDayData(item);
                     });
-                    transaction.set(ref, newDocData);
+                    transaction.set(ref, withActivityId(newDocData));
                 });
 
                 openingStockEntries.forEach(({ ref, newQty }, i) => {
-                    if (openingStockSnaps[i].exists()) transaction.update(ref, { openingStockQnt: n(newQty), updatedAt: serverTimestamp() });
+                    if (openingStockSnaps[i].exists()) transaction.update(ref, withActivityId({ openingStockQnt: n(newQty), updatedAt: serverTimestamp() }));
                 });
 
                 // Object.keys(correctionData).forEach(dateStr => {
@@ -543,18 +544,18 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
 
                      console.log('existingDoc',existingDoc);
 
-                        transaction.update(existingDoc.ref, {
+                        transaction.update(existingDoc.ref, withActivityId({
                             updatedAt: serverTimestamp()
-                        });
+                        }));
                     } else {
                         // 3. إذا لم يجد المستند (إنشاء مستند جديد بمعرف عشوائي)
                         const newDocRef = doc(collection(db, "dailyReportsUpdates"));
 
-                        transaction.set(newDocRef, {
+                        transaction.set(newDocRef, withActivityId({
                             branchId,
                             date: targetTimestamp,
                             updatedAt: serverTimestamp()
-                        });
+                        }));
                     }
                 }
             });

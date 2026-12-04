@@ -1,4 +1,6 @@
-export const activityId = 'saba-613a3';
+import { activityId } from '../config/activity';
+
+export { activityId } from '../config/activity';
 
 const activityRoot = `/${activityId}`;
 

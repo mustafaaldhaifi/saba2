@@ -1,3 +1,4 @@
+import { withActivityId } from '../../config/activity.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../layouts/DashboardLayout';
@@ -616,17 +617,17 @@ const AdminDashboard = () => {
             const commonLinkId = editingProduct.linkId || doc(collection(db, "products")).id;
 
             // Update current product
-            batch.update(doc(db, "products", editingProduct.id), {
+            batch.update(doc(db, "products", editingProduct.id), withActivityId({
                 linkId: commonLinkId,
                 updatedAt: serverTimestamp()
-            });
+            }));
 
             // Update all matches
             potentialMatches.forEach(m => {
-                batch.update(doc(db, "products", m.id), {
+                batch.update(doc(db, "products", m.id), withActivityId({
                     linkId: commonLinkId,
                     updatedAt: serverTimestamp()
-                });
+                }));
             });
 
             await batch.commit();
@@ -654,10 +655,10 @@ const AdminDashboard = () => {
 
             // 1. Ensure current product has the linkId
             if (!editingProduct.linkId) {
-                await updateDoc(doc(db, "products", editingProduct.id), {
+                await updateDoc(doc(db, "products", editingProduct.id), withActivityId({
                     linkId: currentLinkId,
                     updatedAt: serverTimestamp()
-                });
+                }));
             }
 
             // 2. Prepare Payload
@@ -677,7 +678,7 @@ const AdminDashboard = () => {
                 updatedAt: serverTimestamp()
             };
 
-            await addDoc(collection(db, "products"), payload);
+            await addDoc(collection(db, "products"), withActivityId(payload));
             await triggerUpdate(targetCity, editingProduct.typeId);
 
             showNotification('success', "تم إنشاء وربط المنتج بالفرع الآخر بنجاح");
@@ -702,11 +703,11 @@ const AdminDashboard = () => {
         try {
             // Use deterministic ID to avoid query sorting issues and ensure single source of truth
             const docId = `${city}_${typeId}`;
-            await setDoc(doc(db, "productUpdates", docId), {
+            await setDoc(doc(db, "productUpdates", docId), withActivityId({
                 city,
                 typeId,
                 updatedAt: serverTimestamp()
-            });
+            }));
             console.log(`Triggered update for ${docId}`);
         } catch (error) {
             console.error("Error triggering update:", error);
@@ -750,10 +751,10 @@ const AdminDashboard = () => {
             // تحديث Firestore فقط للمنتجات المتأثرة
             batch.update(
                 doc(db, "products", product.id),
-                {
+                withActivityId({
                     sortOrder: newProductOrder,
                     updatedAt: serverTimestamp()
-                }
+                })
             );
 
             // تحديث الواجهة
@@ -895,10 +896,10 @@ const AdminDashboard = () => {
         // تحديث Firestore
         batch.update(
             doc(db, "products", product.id),
-            {
+            withActivityId({
                 sortOrder: updatedOrder,
                 updatedAt: serverTimestamp()
-            }
+            })
         );
 
         // تحديث الواجهة فقط لهذا المنتج
@@ -1060,7 +1061,7 @@ const handleSave = async (e) => {
 
             await updateDoc(
                 docRef,
-                payload
+                withActivityId(payload)
             );
 
             // تحديث المنتج المعدل في القائمة المحلية
@@ -1098,7 +1099,7 @@ const handleSave = async (e) => {
 
             await setDoc(
                 newDocRef,
-                createPayload
+                withActivityId(createPayload)
             );
 
             // إضافة المنتج الجديد للقائمة المحلية
@@ -1471,10 +1472,10 @@ const handleSave = async (e) => {
                 // UPDATE
                 const docId = snapshot.docs[0].id;
                 osRef = doc(db, "openingStock", docId);
-                batch.update(osRef, {
+                batch.update(osRef, withActivityId({
                     openingStockQnt: val,
                     updatedAt: serverTimestamp()
-                });
+                }));
 
                 // Optimistic Local Update
                 setOpeningStockData(prev => prev.map(o =>
@@ -1490,7 +1491,7 @@ const handleSave = async (e) => {
                     openingStockQnt: val,
                     createdAt: serverTimestamp()
                 };
-                batch.set(osRef, newDoc);
+                batch.set(osRef, withActivityId(newDoc));
 
                 // Optimistic Local Update
                 setOpeningStockData(prev => [...prev, { id: osRef.id, ...newDoc }]);
@@ -1501,11 +1502,11 @@ const handleSave = async (e) => {
                 settlementHistory.forEach(day => {
                     if (day.parent && day.parent.id) {
                         const drRef = doc(db, "dailyReports", day.parent.id);
-                        batch.update(drRef, {
+                        batch.update(drRef, withActivityId({
                             openingStockQnt: day.calculatedOpening,
                             closeStock: day.calculatedClosing,
                             // We could update 'remaining' too if it was stored, but usually it's calculated
-                        });
+                        }));
                     }
                 });
             }
@@ -1521,16 +1522,16 @@ const handleSave = async (e) => {
             if (!triggerSnap.empty) {
                 // Update specific triggers found
                 triggerSnap.forEach(d => {
-                    batch.update(d.ref, { updatedAt: serverTimestamp() });
+                    batch.update(d.ref, withActivityId({ updatedAt: serverTimestamp() }));
                 });
             } else {
                 // Create new trigger doc if missing
                 const newTriggerRef = doc(collection(db, "dailyReportsUpdates"));
-                batch.set(newTriggerRef, {
+                batch.set(newTriggerRef, withActivityId({
                     branchId: selectedBranch,
                     typeId: selectedOrderType,
                     updatedAt: serverTimestamp()
-                });
+                }));
             }
 
             await batch.commit();
@@ -1600,11 +1601,11 @@ const handleSave = async (e) => {
                     if (data.openingStockQnt !== undefined) updates.openingStockQnt = Number(data.openingStockQnt || 0) + difference;
                     if (data.closeStock !== undefined) updates.closeStock = Number(data.closeStock || 0) + difference;
                 }
-                if (Object.keys(updates).length > 0) batch.update(docSnap.ref, updates);
+                if (Object.keys(updates).length > 0) batch.update(docSnap.ref, withActivityId(updates));
             });
             await batch.commit();
             const triggerRef = doc(collection(db, "dailyReportsUpdates"));
-            await setDoc(triggerRef, { branchId: selectedBranch, typeId: selectedOrderType, updatedAt: serverTimestamp() });
+            await setDoc(triggerRef, withActivityId({ branchId: selectedBranch, typeId: selectedOrderType, updatedAt: serverTimestamp() }));
             alert('تم التحديث المتسلسل بنجاح!');
             setIsCascadingModalOpen(false);
             window.location.reload();

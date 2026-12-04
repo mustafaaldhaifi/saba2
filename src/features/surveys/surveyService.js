@@ -1,3 +1,4 @@
+import { withActivityId } from '../../config/activity.js';
 import {
   collection,
   deleteDoc,
@@ -59,9 +60,9 @@ const applyMissedSurveyBan = async (branchId, survey, occurrenceDate, eventKey =
     // STEP 2: A cleared historical event cannot be applied again on page refresh.
     if (typeof current === 'string') return current;
     if (history.exists()) return null;
-    if (!item.exists()) transaction.set(itemRef, { type: 'survey', title: survey.title });
-    transaction.update(branchRef, { ban: message });
-    transaction.set(historyRef, { branchId, banItemId: itemId, message, bannedAt: serverTimestamp() });
+    if (!item.exists()) transaction.set(itemRef, withActivityId({ type: 'survey', title: survey.title }));
+    transaction.update(branchRef, withActivityId({ ban: message }));
+    transaction.set(historyRef, withActivityId({ branchId, banItemId: itemId, message, bannedAt: serverTimestamp() }));
     return message;
   });
 };
@@ -106,11 +107,11 @@ export const grantSurveyAccess = async ({ surveyId, branchId, occurrenceDate, ex
     if (typeof branch.data().ban === 'string' && !matchingBan) {
       throw new Error('يوجد حظر آخر على الفرع. أبطله من إدارة الفروع أولًا.');
     }
-    if (matchingBan) transaction.update(branchRef, { ban: null });
-    transaction.set(overrideRef, {
+    if (matchingBan) transaction.update(branchRef, withActivityId({ ban: null }));
+    transaction.set(overrideRef, withActivityId({
       surveyId, branchId, occurrenceDate, expiresAt: Timestamp.fromDate(expiresAt),
       grantedAt: serverTimestamp(), grantedBy: userId,
-    });
+    }));
   });
 };
 
@@ -202,7 +203,7 @@ export const createSurvey = async ({ title, description, kind = 'documents', tar
   const reference = doc(collection(db, SURVEYS));
   // STEP 2: A survey never becomes active without its catalog item.
   const batch = writeBatch(db);
-  batch.set(reference, {
+  batch.set(reference, withActivityId({
     title: title.trim(),
     description: description.trim(),
     kind,
@@ -216,8 +217,8 @@ export const createSurvey = async ({ title, description, kind = 'documents', tar
     version: 1,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  });
-  batch.set(doc(db, 'banItems', `survey_${reference.id}`), { type: 'survey', title: title.trim() });
+  }));
+  batch.set(doc(db, 'banItems', `survey_${reference.id}`), withActivityId({ type: 'survey', title: title.trim() }));
   await batch.commit();
   return reference;
 };
@@ -240,7 +241,7 @@ export const updateSurvey = async (survey, changes) => {
   ] : survey.scheduleHistory || [];
   // STEP 2: Retain the same catalog ID across survey edits.
   const batch = writeBatch(db);
-  batch.update(doc(db, SURVEYS, survey.id), {
+  batch.update(doc(db, SURVEYS, survey.id), withActivityId({
     title: changes.title.trim(),
     description: changes.description.trim(),
     kind,
@@ -252,27 +253,27 @@ export const updateSurvey = async (survey, changes) => {
     startsFrom: changes.schedule.startDate.slice(0, 7),
     version: (survey.version || 1) + (questionsChanged || scheduleChanged || kind !== (survey.kind || 'documents') ? 1 : 0),
     updatedAt: serverTimestamp(),
-  });
-  batch.set(doc(db, 'banItems', `survey_${survey.id}`), { type: 'survey', title: changes.title.trim() });
+  }));
+  batch.set(doc(db, 'banItems', `survey_${survey.id}`), withActivityId({ type: 'survey', title: changes.title.trim() }));
   await batch.commit();
 };
 
 export const updateSurveyStatus = async (surveyId, status) => {
   surveyCache.expiresAt = 0;
-  await updateDoc(doc(db, SURVEYS, surveyId), {
+  await updateDoc(doc(db, SURVEYS, surveyId), withActivityId({
     status,
     updatedAt: serverTimestamp(),
     ...(status === SURVEY_STATUS.PAUSED ? { pausedAt: serverTimestamp() } : {}),
-  });
+  }));
 };
 
 export const updateSurveyAudience = async (surveyId, targetBranchIds) => {
   surveyCache.expiresAt = 0;
-  await updateDoc(doc(db, SURVEYS, surveyId), {
+  await updateDoc(doc(db, SURVEYS, surveyId), withActivityId({
     targetBranchIds,
     excludedBranchIds: [],
     updatedAt: serverTimestamp(),
-  });
+  }));
 };
 
 export const getVisibleSurveysForBranch = async (branchId) => {
@@ -367,7 +368,7 @@ export const saveSurveyResponse = async ({ survey, branchId, userId, answers, st
     ...(!existingResponse.exists() ? { createdAt: serverTimestamp() } : {}),
   };
   if (status !== RESPONSE_STATUS.SUBMITTED) {
-    await setDoc(reference, responseData, { merge: true });
+    await setDoc(reference, withActivityId(responseData), { merge: true });
     return;
   }
   // STEP 3: A submitted response consumes its matching general attempt exactly once.
@@ -384,8 +385,8 @@ export const saveSurveyResponse = async ({ survey, branchId, userId, answers, st
       if (matches && attempt.data().expiresAt?.toDate?.() <= new Date()) throw new Error('انتهت المحاولة الإضافية.');
     }
     if (hasGeneralAttempt && !matches) throw new Error('لم تعد المحاولة الإضافية متاحة.');
-    transaction.set(reference, responseData, { merge: true });
-    if (matches) transaction.update(attemptRef, { status: 'used', closedAt: serverTimestamp() });
+    transaction.set(reference, withActivityId(responseData), { merge: true });
+    if (matches) transaction.update(attemptRef, withActivityId({ status: 'used', closedAt: serverTimestamp() }));
   });
 };
 
@@ -400,13 +401,13 @@ export const correctSurveyResponse = async ({ response, survey, answers, userId 
   const responseReference = doc(db, RESPONSES, response.id);
   const revisionReference = doc(collection(db, REVISIONS));
   const batch = writeBatch(db);
-  batch.update(responseReference, {
+  batch.update(responseReference, withActivityId({
     answers: cleanedAnswers,
     updatedAt: serverTimestamp(),
     correctedBy: userId,
     correctedAt: serverTimestamp(),
-  });
-  batch.set(revisionReference, {
+  }));
+  batch.set(revisionReference, withActivityId({
     surveyId: response.surveyId,
     responseId: response.id,
     branchId: response.branchId,
@@ -415,7 +416,7 @@ export const correctSurveyResponse = async ({ response, survey, answers, userId 
     newAnswers: cleanedAnswers,
     editedBy: userId,
     editedAt: serverTimestamp(),
-  });
+  }));
   await batch.commit();
   responseCache.delete(response.surveyId);
   return cleanedAnswers;
@@ -455,14 +456,14 @@ export const changeInventoryProductAnswer = async ({ responseId, productId, actu
     }
 
     // STEP 3: Store the scoped change and its audit entry together.
-    transaction.update(responseReference, { inventoryAnswers: nextAnswers, updatedAt: serverTimestamp(), correctedAt: serverTimestamp(), correctedBy: userId });
-    transaction.set(revisionReference, {
+    transaction.update(responseReference, withActivityId({ inventoryAnswers: nextAnswers, updatedAt: serverTimestamp(), correctedAt: serverTimestamp(), correctedBy: userId }));
+    transaction.set(revisionReference, withActivityId({
       surveyId: response.surveyId, responseId, branchId: response.branchId,
       month: response.month || response.occurrenceDate?.slice(0, 7), productId,
       action: remove ? 'delete_product_answer' : 'correct_product_answer',
       previousAnswer: previous, newAnswer: nextAnswers[productId] || null,
       editedBy: userId, editedAt: serverTimestamp(),
-    });
+    }));
     responseCache.delete(response.surveyId);
     return nextAnswers;
   });
@@ -599,29 +600,29 @@ export const transferInventoryDifference = async ({ responseId, productId, expec
     const notePart = `(الجرد: ${String(previous.reason).trim()}، تاريخ الجرد: ${previous.referenceDate || targetDate})`;
     const oldNote = String(report.data().note || '').trim();
     const newNote = oldNote.split(' | ').includes(notePart) ? oldNote : oldNote ? `${oldNote} | ${notePart}` : notePart;
-    transaction.update(reportRef, {
+    transaction.update(reportRef, withActivityId({
       add: nextAdd, closeStock: nextClosing, note: newNote, updatedAt: serverTimestamp(),
-    });
+    }));
     if (pending !== 0) {
-      transaction.update(openingRef, { openingStockQnt: nextClosing, updatedAt: serverTimestamp() });
+      transaction.update(openingRef, withActivityId({ openingStockQnt: nextClosing, updatedAt: serverTimestamp() }));
       const newDay = { ...daySummary, add: nextAdd, closeStock: nextClosing };
-      transaction.set(summaryRef, literalDay
+      transaction.set(summaryRef, withActivityId(literalDay
         ? { [`days.${dayKey}`]: newDay, updatedAt: serverTimestamp() }
-        : { days: { [dayKey]: newDay }, updatedAt: serverTimestamp() }, { merge: true });
+        : { days: { [dayKey]: newDay }, updatedAt: serverTimestamp() }), { merge: true });
     }
-    transaction.update(markerRef, { updatedAt: serverTimestamp() });
+    transaction.update(markerRef, withActivityId({ updatedAt: serverTimestamp() }));
     const nextAnswers = { ...currentResponse.inventoryAnswers, [productId]: {
       ...previous, difference: 0, settledDifference: rawDifference,
       settledAt: Timestamp.now(), settledBy: userId, settledOnDate: targetDate,
     } };
-    transaction.update(responseRef, { inventoryAnswers: nextAnswers, updatedAt: serverTimestamp() });
-    transaction.set(revisionRef, {
+    transaction.update(responseRef, withActivityId({ inventoryAnswers: nextAnswers, updatedAt: serverTimestamp() }));
+    transaction.set(revisionRef, withActivityId({
       surveyId: currentResponse.surveyId, responseId, branchId, productId,
       month: currentResponse.month || currentResponse.occurrenceDate?.slice(0, 7),
       action: 'transfer_inventory_difference', previousAnswer: previous,
       newAnswer: nextAnswers[productId], transferredAmount: pending, targetDate,
       editedBy: userId, editedAt: serverTimestamp(),
-    });
+    }));
     return nextAnswers;
   });
   responseCache.delete(response.surveyId);
@@ -699,15 +700,15 @@ export const deleteDuplicateInventoryRecord = async ({ responseId, productId, ta
       throw new Error('تغيرت بيانات السجلات. أعد فتح نافذة التكرار.');
     }
     // STEP 3: Preserve the deleted document for review before removing it from the live collection.
-    transaction.set(revisionRef, {
+    transaction.set(revisionRef, withActivityId({
       surveyId: currentResponse.data().surveyId, responseId, branchId, productId,
       month: currentResponse.data().month || currentResponse.data().occurrenceDate?.slice(0, 7),
       action: 'delete_duplicate_inventory_record', collectionName,
       documentId, retainedDocumentId: keeperId, targetDate,
       deletedRecord: selected.data(), editedBy: userId, editedAt: serverTimestamp(),
-    });
+    }));
     transaction.delete(selectedRef);
-    if (markerRef && marker?.exists()) transaction.update(markerRef, { updatedAt: serverTimestamp() });
+    if (markerRef && marker?.exists()) transaction.update(markerRef, withActivityId({ updatedAt: serverTimestamp() }));
   });
   responseCache.delete(response.surveyId);
 };
@@ -738,7 +739,7 @@ export const resetBranchSurveyResponse = async ({ responseId, surveyId, branchId
       throw new Error('هذا الموعد لم يعد متاحًا للفرع لإعادة التعبئة.');
     }
     // STEP 2: Keep an audit trail of the removed answer and its inventory adjustment.
-    transaction.set(revisionReference, {
+    transaction.set(revisionReference, withActivityId({
       surveyId, responseId, branchId,
       month: getResponseMonth({ id: responseId, ...response }),
       action: 'reset_branch_response',
@@ -749,7 +750,7 @@ export const resetBranchSurveyResponse = async ({ responseId, surveyId, branchId
         .reduce((sum, answer) => sum + Number(answer.appliedSurplus || 0), 0),
       inventoryAdjustmentRetained: true,
       editedBy: userId, editedAt: serverTimestamp(),
-    });
+    }));
     // STEP 3: Removing this one response makes the current occurrence pending again.
     transaction.delete(responseReference);
   });

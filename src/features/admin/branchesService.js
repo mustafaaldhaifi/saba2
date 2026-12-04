@@ -1,3 +1,4 @@
+import { withActivityId } from '../../config/activity.js';
 import { collection, doc, getDocs, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../../config/firebase';
 
@@ -77,12 +78,12 @@ export const saveBranchStockVisibility = async (branches, selectedIds, columnCho
       });
       const openingHidden = hidden.has('openingStockQnt');
       const closingHidden = hidden.has('closeStock');
-      batch.update(doc(db, 'branches', id), {
+      batch.update(doc(db, 'branches', id), withActivityId({
         dailyInventoryHiddenColumns: [...hidden],
         hideOpeningStockColumn: openingHidden,
         hideClosingStockColumn: closingHidden,
         hideDailyStockColumns: openingHidden && closingHidden,
-      });
+      }));
     });
     await batch.commit();
   }

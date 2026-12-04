@@ -1,3 +1,4 @@
+import { withActivityId } from '../../config/activity.js';
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '../../config/firebase';
@@ -54,12 +55,12 @@ export default function DailyInventoryConstraint() {
     setSaving(true);
     try {
       // STEP 2: A changed rule starts with today's date; older reports stay outside its scope.
-      await setDoc(doc(db, 'settings', SETTING_ID), {
+      await setDoc(doc(db, 'settings', SETTING_ID), withActivityId({
         enabled: true,
         graceDays: days,
         effectiveFrom: getZonedDateTime().date,
         updatedAt: serverTimestamp(),
-      });
+      }));
       setSaved(true);
     } catch (saveError) {
       console.error('Unable to save daily inventory deadline:', saveError);
