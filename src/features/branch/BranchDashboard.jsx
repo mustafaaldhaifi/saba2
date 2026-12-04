@@ -1,3 +1,4 @@
+import { activityStorage } from '../../config/activityStorage.js';
 import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import { collection, query, where, getDocs, doc, getDoc, onSnapshot } from "firebase/firestore";
@@ -78,7 +79,7 @@ const BranchDashboard = () => {
                 const namePart = email.split('@')[0];
 
                 // 1. Try Local Storage Cache First
-                const cachedBranch = localStorage.getItem('currentBranch');
+                const cachedBranch = activityStorage.getItem('currentBranch');
                 let foundInCache = false;
 
                 if (cachedBranch) {
@@ -149,7 +150,7 @@ const BranchDashboard = () => {
                             // Success!
                             setBranchData(targetDoc);
                             // SELF-HEALING: Save to cache now so we don't fetch next time
-                            localStorage.setItem('currentBranch', JSON.stringify(targetDoc));
+                            activityStorage.setItem('currentBranch', JSON.stringify(targetDoc));
                         } else {
                             console.error("CRITICAL: Branch not found by any method:", namePart);
                             setBranchAvailable(false);

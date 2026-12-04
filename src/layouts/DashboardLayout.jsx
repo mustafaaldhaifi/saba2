@@ -1,3 +1,4 @@
+import { activityStorage } from '../config/activityStorage.js';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { logoutUser } from '../features/auth/authService';
@@ -41,7 +42,7 @@ const DashboardLayout = ({ children, title, role }) => {
                         setUserName(namePart);
 
                         // 1. Try Local Storage Cache First
-                        const cachedBranch = localStorage.getItem('currentBranch');
+                        const cachedBranch = activityStorage.getItem('currentBranch');
                         let cityFound = false;
 
                         if (cachedBranch) {
@@ -70,7 +71,7 @@ const DashboardLayout = ({ children, title, role }) => {
                 // Not logged in
                 setUserName('');
                 setUserCity('');
-                localStorage.removeItem('currentBranch'); // Clear cache on logout/no user
+                activityStorage.removeItem('currentBranch'); // Clear cache on logout/no user
             }
         });
 

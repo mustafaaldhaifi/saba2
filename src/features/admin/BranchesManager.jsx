@@ -1,3 +1,4 @@
+import { activityStorage } from '../../config/activityStorage.js';
 import { useEffect, useState } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import { DAILY_INVENTORY_COLUMNS, getHiddenDailyInventoryColumns, loadBranches, saveBranchStockVisibility } from './branchesService';
@@ -38,7 +39,7 @@ const BranchesManager = () => {
     const [items, activeAttempts] = await Promise.all([loadBranches(), loadBanAttempts()]);
     setBranches(items);
     setAttempts(activeAttempts);
-    localStorage.removeItem('saba_admin_branches');
+    activityStorage.removeItem('saba_admin_branches');
   };
 
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { activityStorage } from '../../config/activityStorage.js';
 import React, { useState, useEffect } from 'react';
 import { browserLocalPersistence, browserSessionPersistence, setPersistence, signInWithEmailAndPassword } from "firebase/auth";
 import { getDocs, collection } from "firebase/firestore";
@@ -101,7 +102,7 @@ const Login = () => {
             // STEP 3: Keep the branch cache used by the existing dashboard, then navigate.
             const branchDetails = branches.find(b => (b.loginName || b.name) === selectedBranch);
             if (branchDetails) {
-                localStorage.setItem('currentBranch', JSON.stringify(branchDetails));
+                activityStorage.setItem('currentBranch', JSON.stringify(branchDetails));
             }
 
             if (selectedBranch.toLowerCase() === 'admin') {

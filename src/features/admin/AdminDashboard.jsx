@@ -1,3 +1,4 @@
+import { activityStorage } from '../../config/activityStorage.js';
 import { withActivityId } from '../../config/activity.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -206,7 +207,7 @@ const AdminDashboard = () => {
                     .filter(d => d.data().status !== 'archived')
                     .map(d => ({ id: d.id, ...d.data() }));
                 setBranches(branchList);
-                localStorage.setItem('saba_admin_branches', JSON.stringify(branchList));
+                activityStorage.setItem('saba_admin_branches', JSON.stringify(branchList));
 
                 // Set default city if needed (Already Ryad)
                 // if(branchList.length > 0 && !selectedCity) {
@@ -256,7 +257,7 @@ const AdminDashboard = () => {
 
             // STEP 3: Keep the existing city-specific cache behavior.
             const cacheKey = `products_${productCity}_${selectedOrderType}`;
-            const cachedDataString = localStorage.getItem(cacheKey);
+            const cachedDataString = activityStorage.getItem(cacheKey);
             let cachedData = null;
 
             if (cachedDataString) {
@@ -301,7 +302,7 @@ const AdminDashboard = () => {
 
                     if (active) setProducts(items);
 
-                    localStorage.setItem(cacheKey, JSON.stringify({
+                    activityStorage.setItem(cacheKey, JSON.stringify({
                         items: items,
                         lastSync: Date.now()
                     }));
@@ -349,7 +350,7 @@ const AdminDashboard = () => {
 
             if (selectedBranch && isDaily) {
                 const cacheKey = `reportDates_${selectedBranch}_${selectedOrderType}`;
-                const cachedDates = localStorage.getItem(cacheKey);
+                const cachedDates = activityStorage.getItem(cacheKey);
 
                 const sanitizeDate = (dateVal) => {
                     if (dateVal && typeof dateVal === 'object' && dateVal.seconds) {
@@ -374,7 +375,7 @@ const AdminDashboard = () => {
                         useCached = true;
                     } catch (e) {
                         console.error("Cache corrupted, fetching fresh", e);
-                        localStorage.removeItem(cacheKey);
+                        activityStorage.removeItem(cacheKey);
                     }
                 }
 
@@ -399,7 +400,7 @@ const AdminDashboard = () => {
                     dates.sort((a, b) => new Date(b.date) - new Date(a.date));
 
                     setReportDates(dates);
-                    localStorage.setItem(cacheKey, JSON.stringify(dates));
+                    activityStorage.setItem(cacheKey, JSON.stringify(dates));
                 } catch (error) {
                     console.error("Error fetching dates:", error);
                 }
@@ -1139,7 +1140,7 @@ const handleSave = async (e) => {
         const cacheKey =
             `products_${selectedCity}_${selectedOrderType}`;
 
-        localStorage.setItem(
+        activityStorage.setItem(
             cacheKey,
             JSON.stringify({
                 items: sortedList,
@@ -1283,7 +1284,7 @@ const handleSave = async (e) => {
 //             setProducts(sortedList);
 
 //             const cacheKey = `products_${selectedCity}_${selectedOrderType}`;
-//             localStorage.setItem(cacheKey, JSON.stringify({
+//             activityStorage.setItem(cacheKey, JSON.stringify({
 //                 items: sortedList,
 //                 lastSync: Date.now()
 //             }));
@@ -1312,7 +1313,7 @@ const handleSave = async (e) => {
             const newList = products.filter(p => p.id !== productId);
             setProducts(newList);
             const cacheKey = `products_${selectedCity}_${selectedOrderType}`;
-            localStorage.setItem(cacheKey, JSON.stringify({
+            activityStorage.setItem(cacheKey, JSON.stringify({
                 items: newList,
                 lastSync: Date.now()
             }));
