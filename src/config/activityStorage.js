@@ -20,14 +20,18 @@ export const activityStorage = {
         if (raw === null) return null;
         try {
             const entry = JSON.parse(raw);
-            return entry?.activityId === activityId && typeof entry.value === 'string'
-                ? entry.value : null;
-        } catch {
-            return null;
-        }
+            // One-time conversion of values written by the previous storage format.
+            if (entry && !Array.isArray(entry) && typeof entry === 'object' &&
+                Object.keys(entry).length === 2 && 'activityId' in entry && typeof entry.value === 'string') {
+                if (entry.activityId !== activityId) return null;
+                localStorage.setItem(keyFor(key), entry.value);
+                return entry.value;
+            }
+        } catch { /* Plain strings and existing JSON data are already in the expected format. */ }
+        return raw;
     },
     setItem(key, value) {
-        localStorage.setItem(keyFor(key), JSON.stringify({ activityId, value: String(value) }));
+        localStorage.setItem(keyFor(key), String(value));
     },
     removeItem(key) {
         localStorage.removeItem(keyFor(key));

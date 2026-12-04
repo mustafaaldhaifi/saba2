@@ -11,11 +11,18 @@ globalThis.localStorage = {
 
 afterEach(() => entries.clear());
 
-test('new entries have an activity-specific key and verified activityId', () => {
+test('new entries use an activity-specific key with the original value', () => {
     activityStorage.setItem('products', '[]');
     const key = 'saba-react:activity:saba-613a3:products';
-    assert.deepEqual(JSON.parse(entries.get(key)), { activityId: 'saba-613a3', value: '[]' });
+    assert.equal(entries.get(key), '[]');
     assert.equal(activityStorage.getItem('products'), '[]');
+});
+
+test('previously wrapped entries are converted to direct values', () => {
+    const key = 'saba-react:activity:saba-613a3:products';
+    entries.set(key, JSON.stringify({ activityId: 'saba-613a3', value: '[1]' }));
+    assert.equal(activityStorage.getItem('products'), '[1]');
+    assert.equal(entries.get(key), '[1]');
     entries.set(key, JSON.stringify({ activityId: 'another-activity', value: '[1]' }));
     assert.equal(activityStorage.getItem('products'), null);
 });
