@@ -1,8 +1,8 @@
 import { activityStorage } from '../../config/activityStorage.js';
 import React, { useState, useEffect } from 'react';
 import { browserLocalPersistence, browserSessionPersistence, setPersistence, signInWithEmailAndPassword } from "firebase/auth";
-import { getDocs, collection } from "firebase/firestore";
-import { useNavigate } from 'react-router-dom';
+import { getDocs, collection, query, where } from "firebase/firestore";
+import { useNavigate, useParams } from 'react-router-dom';
 import { auth, db } from '../../config/firebase';
 import { activityPaths } from '../../routes/activityPaths';
 
@@ -23,13 +23,24 @@ const Login = () => {
     const [checkingSession, setCheckingSession] = useState(true);
     const [rememberMe, setRememberMe] = useState(true);
     const navigate = useNavigate();
+    const { activityId } = useParams();
 
     // STEP 2: Load account choices for a new sign-in.
     useEffect(() => {
+        let active = true;
+        setFetchingBranches(true);
+        setSelectedBranch('');
+        setError('');
         const fetchBranches = async () => {
             try {
-                const querySnapshot = await getDocs(collection(db, "branches"));
-                const branchList = querySnapshot.docs.filter(doc => doc.data().status !== 'archived').map(doc => ({
+                const branchesRef = collection(db, 'branches');
+                const snapshots = await Promise.all([
+                    getDocs(query(branchesRef, where('activityId', '==', activityId))),
+                    getDocs(query(branchesRef, where('activityId', 'array-contains', activityId))),
+                    getDocs(query(branchesRef, where('activityIds', 'array-contains', activityId))),
+                ]);
+                const matched = new Map(snapshots.flatMap(snapshot => snapshot.docs).map(doc => [doc.id, doc]));
+                const branchList = [...matched.values()].filter(doc => doc.data().status !== 'archived').map(doc => ({
                     id: doc.id,
                     ...doc.data(), // Include all fields (city, etc.)
                     name: doc.data().name || doc.id, // Ensure name is set
@@ -40,20 +51,21 @@ const Login = () => {
                 const adminOption = { id: 'admin', name: 'admin', displayName: 'الإدارة (Admin)' };
 
                 // Combine: Admin first, then branches
-                setBranches([adminOption, ...branchList]);
+                if (active) setBranches([adminOption, ...branchList]);
 
             } catch (err) {
                 console.error("Error fetching branches:", err);
-                setError("فشل في تحميل قائمة الفروع");
+                if (active) setError("فشل في تحميل قائمة الفروع");
                 // Even on error, show Admin option so admin can login
-                setBranches([{ id: 'admin', name: 'admin', displayName: 'الإدارة (Admin)' }]);
+                if (active) setBranches([{ id: 'admin', name: 'admin', displayName: 'الإدارة (Admin)' }]);
             } finally {
-                setFetchingBranches(false);
+                if (active) setFetchingBranches(false);
             }
         };
 
         fetchBranches();
-    }, []);
+        return () => { active = false; };
+    }, [activityId]);
 
     // STEP 3: Send an existing session directly to its dashboard.
     useEffect(() => {
@@ -81,12 +93,12 @@ const Login = () => {
      */
     const handleLogin = async (e) => {
         e.preventDefault();
-        if (loading || checkingSession) return;
+        if (loading || checkingSession || fetchingBranches) return;
         setLoading(true);
         setError('');
 
         // STEP 1: Require an account before attempting authentication.
-        if (!selectedBranch) {
+        if (!branches.some(branch => (branch.loginName || branch.name) === selectedBranch)) {
             setError('الرجاء اختيار الفرع');
             setLoading(false);
             return;
