@@ -9,7 +9,10 @@ globalThis.localStorage = {
     removeItem: key => entries.delete(key),
 };
 
-afterEach(() => entries.clear());
+afterEach(() => {
+    entries.clear();
+    delete globalThis.window;
+});
 
 test('new entries use an activity-specific key with the original value', () => {
     activityStorage.setItem('products', '[]');
@@ -55,4 +58,14 @@ test('removing a key also clears older copies so they cannot return', () => {
     entries.set('saba-react:activity:saba-613a3:products', '[2]');
     activityStorage.removeItem('products');
     assert.equal(activityStorage.getItem('products'), null);
+});
+
+test('another activity uses its own key and cannot migrate unscoped data', () => {
+    globalThis.window = { location: { pathname: '/ndiah-973c5/branch' } };
+    entries.set('products', '[{"id":"legacy"}]');
+    activityStorage.setItem('products', '[{"id":"new"}]');
+    assert.equal(entries.get('ndiah-973c5:products'), '[{"id":"new"}]');
+    activityStorage.removeItem('products');
+    assert.equal(activityStorage.getItem('products'), null);
+    assert.equal(entries.has('products'), true);
 });

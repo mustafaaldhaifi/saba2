@@ -1,11 +1,9 @@
-import { activityId } from '../config/activity';
+import { currentActivityId } from '../config/activity';
 
 export { activityId } from '../config/activity';
 
-const activityRoot = `/${activityId}`;
-
 export const activityPaths = {
-    login: `${activityRoot}/login`,
-    dashboard: `${activityRoot}/dashboard`,
-    branch: `${activityRoot}/branch`,
+    get login() { return `/${currentActivityId()}/login`; },
+    get dashboard() { return `/${currentActivityId()}/dashboard`; },
+    get branch() { return `/${currentActivityId()}/branch`; },
 };

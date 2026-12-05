@@ -1,6 +1,6 @@
-import { activityId } from './activity.js';
+import { activityId, currentActivityId } from './activity.js';
 
-const keyFor = key => `${encodeURIComponent(activityId)}:${key}`;
+const keyFor = key => `${encodeURIComponent(currentActivityId())}:${key}`;
 const previousKeyFor = key => `saba-react:activity:${encodeURIComponent(activityId)}:${key}`;
 
 const directValue = raw => {
@@ -8,7 +8,7 @@ const directValue = raw => {
         const entry = JSON.parse(raw);
         if (entry && !Array.isArray(entry) && typeof entry === 'object' &&
             Object.keys(entry).length === 2 && 'activityId' in entry && typeof entry.value === 'string') {
-            return entry.activityId === activityId ? entry.value : null;
+            return entry.activityId === currentActivityId() ? entry.value : null;
         }
     } catch { /* Plain strings and existing JSON data are already in the expected format. */ }
     return raw;
@@ -17,7 +17,7 @@ const directValue = raw => {
 export const activityStorage = {
     getItem(key) {
         const raw = localStorage.getItem(keyFor(key));
-        if (raw === null) {
+        if (raw === null && currentActivityId() === activityId) {
             const previous = localStorage.getItem(previousKeyFor(key));
             if (previous !== null) {
                 const value = directValue(previous);
@@ -27,7 +27,7 @@ export const activityStorage = {
                 return value;
             }
         }
-        if (raw === null && key !== 'pass') {
+        if (raw === null && currentActivityId() === activityId && key !== 'pass') {
             const legacy = localStorage.getItem(key);
             if (legacy !== null) {
                 try {
@@ -49,7 +49,9 @@ export const activityStorage = {
     },
     removeItem(key) {
         localStorage.removeItem(keyFor(key));
-        localStorage.removeItem(previousKeyFor(key));
-        if (key !== 'pass') localStorage.removeItem(key);
+        if (currentActivityId() === activityId) {
+            localStorage.removeItem(previousKeyFor(key));
+            if (key !== 'pass') localStorage.removeItem(key);
+        }
     },
 };
