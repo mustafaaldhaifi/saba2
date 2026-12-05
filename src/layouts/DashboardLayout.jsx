@@ -5,6 +5,7 @@ import { logoutUser } from '../features/auth/authService';
 import { auth } from '../config/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { activityPaths } from '../routes/activityPaths';
+import ActivitySwitcher from './ActivitySwitcher';
 
 /**
  * Render the dashboard shell and navigate between its existing sections.
@@ -283,7 +284,8 @@ const DashboardLayout = ({ children, title, role }) => {
                         <h1 style={{ fontSize: '1.75rem', fontWeight: '700', margin: 0 }}>{title}</h1>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                        {role === 'admin' && <ActivitySwitcher />}
                         {/* Version Badge */}
                         <div style={{
                             fontSize: '0.75rem',
