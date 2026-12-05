@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { doc, getDocFromServer } from 'firebase/firestore';
-import { Navigate, Outlet, useParams } from 'react-router-dom';
+import { Outlet, useParams } from 'react-router-dom';
 import { db } from '../config/firebase';
 
 export const NotFoundPage = ({ unavailable = false }) => (
@@ -30,10 +30,10 @@ const ActivityGate = () => {
         return () => { active = false; };
     }, [activityId]);
 
-    if (!activityId || !/^[a-zA-Z0-9_-]+$/.test(activityId)) return <Navigate to="/404" replace />;
+    if (!activityId || !/^[a-zA-Z0-9_-]+$/.test(activityId)) return <NotFoundPage />;
     if (result.id !== activityId || result.status === 'loading') return <div className="page-center">جاري التحقق من النشاط...</div>;
-    if (result.status === 'missing') return <Navigate to="/404" replace />;
-    if (result.status === 'unavailable') return <Navigate to="/activity-unavailable" replace />;
+    if (result.status === 'missing') return <NotFoundPage />;
+    if (result.status === 'unavailable') return <NotFoundPage unavailable />;
     return <Outlet key={activityId} />;
 };
 
