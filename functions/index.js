@@ -5,6 +5,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { createHash } = require('node:crypto');
 const { riyadhDate, shiftDate, lastOverdueDate, RIYADH_TIMEZONE } = require('./dailyInventoryDeadline');
+const { findBranchDependency } = require('./branchDeletion');
 
 initializeApp();
 
@@ -75,12 +76,45 @@ const getBranchUser = async (authentication, branch) => {
   try {
     return branch.authUid
       ? await authentication.getUser(branch.authUid)
-      : await authentication.getUserByEmail(`${cleanLoginName(branch.loginName || branch.name).toLowerCase()}@${DOMAIN}`);
+      : await authentication.getUserByEmail(branch.accountEmail || `${cleanLoginName(branch.loginName || branch.name).toLowerCase()}@${DOMAIN}`);
   } catch (error) {
     if (error.code === 'auth/user-not-found') return null;
     throw error;
   }
 };
+
+/** Permanently remove an empty branch and its login account. */
+exports.deleteEmptyBranch = onCall({ region: 'asia-east1', maxInstances: 10 }, async (request) => {
+  if (request.auth?.uid !== ADMIN_UID) throw new HttpsError('permission-denied', 'هذه العملية متاحة للمدير فقط.');
+  const { branchId, activityId } = request.data || {};
+  if (typeof branchId !== 'string' || !branchId || branchId.includes('/') ||
+      typeof activityId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(activityId)) {
+    throw new HttpsError('invalid-argument', 'معرّف الفرع أو النشاط غير صالح.');
+  }
+  const database = getFirestore();
+  const reference = database.collection('branches').doc(branchId);
+  const snapshot = await reference.get();
+  if (!snapshot.exists) throw new HttpsError('not-found', 'الفرع غير موجود.');
+  const branch = snapshot.data();
+  const activities = Array.isArray(branch.activityId) ? branch.activityId
+    : Array.isArray(branch.activityIds) ? branch.activityIds : [branch.activityId];
+  if (!activities.includes(activityId)) throw new HttpsError('permission-denied', 'الفرع لا ينتمي إلى النشاط الحالي.');
+  if (activities.length !== 1) throw new HttpsError('failed-precondition', 'الفرع مرتبط بأكثر من نشاط ولا يمكن حذفه هنا.');
+
+  const dependency = await findBranchDependency(database, branchId, reference);
+  if (dependency) throw new HttpsError('failed-precondition', `لا يمكن حذف الفرع: لديه بيانات مرتبطة في ${dependency}.`);
+
+  const authentication = getAuth();
+  const user = await getBranchUser(authentication, branch);
+  if (user) {
+    await authentication.updateUser(user.uid, { disabled: true });
+    await authentication.revokeRefreshTokens(user.uid);
+    // If the Firestore delete later fails, a retry can remove the remaining branch.
+    await authentication.deleteUser(user.uid);
+  }
+  await reference.delete({ lastUpdateTime: snapshot.updateTime });
+  return { id: branchId, deleted: true };
+});
 
 /**
  * Creates, edits, or removes one branch and its login account for the known administrator.

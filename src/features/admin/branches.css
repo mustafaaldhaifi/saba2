@@ -2,6 +2,9 @@
 .branches-page h1, .branches-page h2 { margin: 0 0 .5rem; }
 .branches-page header p { margin: 0; color: #64748b; }
 .branches-form, .branches-list { padding: 1.25rem; min-width: 0; }
+.branches-create-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: .8rem; margin-top: 1rem; }
+.branches-create-grid label { display: grid; gap: .4rem; font-weight: 600; }
+.branches-create-grid .input-field { width: 100%; min-width: 0; }
 .branches-form .branches-toggle { display: flex; align-items: center; gap: .65rem; margin-top: 1rem; font-weight: 600; }
 .branches-toggle input { width: 18px; height: 18px; margin: 0; }
 .branches-list input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
@@ -23,6 +26,7 @@
 .branches-ban-editor label { display: grid; gap: .35rem; font-size: .85rem; font-weight: 600; }
 .branches-ban-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
 .branches-ban-buttons .btn { padding: .35rem .6rem; white-space: nowrap; }
+.branches-delete-button { color: #b91c1c; border: 1px solid #fecaca; background: #fff; width: fit-content; }
 .branches-setup-heading, .branches-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .branches-step { display: inline-block; margin-bottom: .35rem; color: #2563eb; font-size: .76rem; font-weight: 800; letter-spacing: .06em; }
 .branches-setup-heading > strong { color: #1d4ed8; background: #eff6ff; border-radius: 999px; padding: .5rem .9rem; }

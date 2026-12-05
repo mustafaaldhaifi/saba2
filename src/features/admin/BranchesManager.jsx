@@ -1,7 +1,8 @@
 import { activityStorage } from '../../config/activityStorage.js';
+import { accountDomain } from '../../config/accountEmail.js';
 import { useEffect, useState } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
-import { DAILY_INVENTORY_COLUMNS, getHiddenDailyInventoryColumns, loadBranches, saveBranchStockVisibility } from './branchesService';
+import { createBranch, deleteEmptyBranch, DAILY_INVENTORY_COLUMNS, getHiddenDailyInventoryColumns, loadBranches, saveBranchStockVisibility } from './branchesService';
 import { banBranch, grantBanAttempt, initializeBranchBans, loadBanAttempts, unbanBranch } from './banService';
 import { getZonedDateTime, scheduledDateTime, SURVEY_TIMEZONE } from '../surveys/surveySchedule';
 import './branches.css';
@@ -27,6 +28,9 @@ const BranchesManager = () => {
   const [attempts, setAttempts] = useState({});
   const [editingAttemptId, setEditingAttemptId] = useState('');
   const [attemptUntil, setAttemptUntil] = useState('');
+  const [newBranch, setNewBranch] = useState({ name: '', loginName: '', password: '', city: 'ryad', order: 1 });
+  const [creatingBranch, setCreatingBranch] = useState(false);
+  const [deletingId, setDeletingId] = useState('');
   const activeIds = branches.filter((branch) => branch.status !== 'archived').map((branch) => branch.id);
   const visibleBranches = branches.filter((branch) =>
     (cityFilter === 'all' || (branch.city === 'other' ? 'other' : 'riyadh') === cityFilter) &&
@@ -40,6 +44,48 @@ const BranchesManager = () => {
     setBranches(items);
     setAttempts(activeAttempts);
     activityStorage.removeItem('saba_admin_branches');
+  };
+
+  const submitNewBranch = async (event) => {
+    event.preventDefault();
+    if (creatingBranch) return;
+    setCreatingBranch(true);
+    setError('');
+    setMessage('');
+    try {
+      const created = await createBranch(newBranch);
+      setNewBranch({ name: '', loginName: '', password: '', city: 'ryad', order: 1 });
+      try { await reload(); }
+      catch (cause) {
+        console.error('Unable to refresh branch list:', cause);
+        setBranches((items) => [...items, created]);
+      }
+      setMessage(`تم إنشاء الفرع ${created.name} وحساب الدخول ${created.loginName}.`);
+    } catch (cause) {
+      console.error('Unable to create branch:', cause);
+      setError(cause.code === 'auth/email-already-in-use' ? 'اسم الدخول مستخدم مسبقاً. اختر اسماً آخر.'
+        : cause.code === 'auth/operation-not-allowed' ? 'إنشاء حسابات البريد وكلمة المرور غير مفعّل في Firebase Authentication.'
+          : cause.code === 'permission-denied' ? 'لا توجد صلاحية لحفظ الفرع.'
+            : cause.message || 'تعذر إنشاء الفرع.');
+    } finally { setCreatingBranch(false); }
+  };
+
+  const removeBranch = async (branch) => {
+    if (deletingId || !window.confirm(`حذف الفرع ${branch.name || branch.id} وحساب دخوله نهائياً؟ سيُفحص وجود بيانات مرتبطة بعد التأكيد.`)) return;
+    setDeletingId(branch.id);
+    setError('');
+    setMessage('');
+    try {
+      await deleteEmptyBranch(branch.id);
+      setSelectedIds((ids) => ids.filter((id) => id !== branch.id));
+      setBranches((items) => items.filter((item) => item.id !== branch.id));
+      await reload().catch((cause) => console.error('Unable to refresh branches after deletion:', cause));
+      setMessage(`تم حذف الفرع ${branch.name || branch.id} وحساب دخوله.`);
+    } catch (cause) {
+      console.error('Unable to delete branch:', cause);
+      setError(cause.code === 'functions/not-found' ? 'وظيفة حذف الفروع غير منشورة على Firebase بعد.'
+        : cause.message || 'تعذر حذف الفرع.');
+    } finally { setDeletingId(''); }
   };
 
   useEffect(() => {
@@ -142,6 +188,27 @@ const BranchesManager = () => {
       <header><h1>الفروع</h1><p>اختر الفروع، ثم اضبط ظهور أعمدة الجرد لكل فرع مع إدارة حالة الحظر.</p></header>
       {message && <p className="branches-success" role="status">{message}</p>}
       {error && <p className="branches-error" role="alert">{error}</p>}
+      <form className="card branches-form" onSubmit={submitNewBranch} autoComplete="off">
+        <h2>إضافة فرع</h2>
+        <p className="branches-hint">سيُربط الفرع بالنشاط الحالي ويُنشأ له حساب دخول.</p>
+        <div className="branches-create-grid">
+          <label>اسم الفرع<input className="input-field" value={newBranch.name} maxLength={100} required
+            onChange={(event) => setNewBranch({ ...newBranch, name: event.target.value })} disabled={creatingBranch} /></label>
+          <label>اسم الدخول<input className="input-field" value={newBranch.loginName} minLength={3} maxLength={40}
+            pattern="[a-zA-Z0-9_-]{3,40}" autoCapitalize="none" required dir="ltr"
+            onChange={(event) => setNewBranch({ ...newBranch, loginName: event.target.value })} disabled={creatingBranch} /></label>
+          <label>كلمة المرور<input className="input-field" type="password" value={newBranch.password} minLength={6} required
+            autoComplete="new-password" onChange={(event) => setNewBranch({ ...newBranch, password: event.target.value })} disabled={creatingBranch} /></label>
+          <label>المدينة<select className="input-field" value={newBranch.city} disabled={creatingBranch}
+            onChange={(event) => setNewBranch({ ...newBranch, city: event.target.value })}>
+            <option value="ryad">الرياض</option><option value="other">مدينة أخرى</option>
+          </select></label>
+          <label>الترتيب<input className="input-field" type="number" min="1" step="1" value={newBranch.order} required
+            onChange={(event) => setNewBranch({ ...newBranch, order: event.target.value })} disabled={creatingBranch} /></label>
+        </div>
+        <div className="branches-actions"><span>حساب الدخول: {newBranch.loginName.trim().toLowerCase() || '...'}@{accountDomain()}</span>
+          <button className="btn btn-primary" type="submit" disabled={creatingBranch}>{creatingBranch ? 'جارٍ إنشاء الفرع...' : 'إضافة الفرع'}</button></div>
+      </form>
       <form className="card branches-form" onSubmit={submit}>
         <div className="branches-setup-heading"><div><span className="branches-step">01 / إعداد الجرد</span><h2>لوحة ظهور الأعمدة</h2><p className="branches-hint">اختر حالة كل عمود. «دون تغيير» يحافظ على إعداد الفرع الحالي.</p></div><strong>{selectedIds.length} فرع محدد</strong></div>
         <div className="branches-column-grid">{DAILY_INVENTORY_COLUMNS.map((column) => <div className="branches-column-card" key={column.id}>
@@ -190,6 +257,9 @@ const BranchesManager = () => {
                     {typeof branch.ban === 'string' && <button type="button" className="btn" disabled={!!banSavingId} onClick={() => { setEditingAttemptId(branch.id); setEditingBanId(''); setAttemptUntil(`${getZonedDateTime(new Date(Date.now() + 86_400_000)).date}T23:59`); }}>محاولة إضافية</button>}
                     <button type="button" className="btn" disabled={!!banSavingId} onClick={() => { setEditingBanId(branch.id); setBanMessage(''); }}>حظر إداري</button>
                   </div>)}
+                  <button type="button" className="btn branches-delete-button"
+                    disabled={!!deletingId || !!banSavingId || saving || creatingBranch}
+                    onClick={() => removeBranch(branch)}>{deletingId === branch.id ? 'جارٍ فحص الفرع...' : 'حذف الفرع'}</button>
                 </div>
               </td>
             </tr>})}</tbody>

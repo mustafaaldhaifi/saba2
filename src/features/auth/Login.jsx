@@ -104,7 +104,8 @@ const Login = () => {
             return;
         }
 
-        const email = `${selectedBranch}@saba321.com`;
+        const branchDetails = branches.find(b => (b.loginName || b.name) === selectedBranch);
+        const email = branchDetails?.accountEmail || `${selectedBranch}@saba321.com`;
 
         try {
             // STEP 2: Choose whether this device keeps the Firebase session after closing the browser.
@@ -112,7 +113,6 @@ const Login = () => {
             await signInWithEmailAndPassword(auth, email, password);
 
             // STEP 3: Keep the branch cache used by the existing dashboard, then navigate.
-            const branchDetails = branches.find(b => (b.loginName || b.name) === selectedBranch);
             if (branchDetails) {
                 activityStorage.setItem('currentBranch', JSON.stringify(branchDetails));
             }
