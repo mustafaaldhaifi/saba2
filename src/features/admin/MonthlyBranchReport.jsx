@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { collection, query, where, getDocs, doc, getDoc, updateDoc, writeBatch, Timestamp, serverTimestamp, setDoc, orderBy } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, getDoc, updateDoc, writeBatch, Timestamp, serverTimestamp, setDoc, orderBy } from "../../config/scopedFirestore.js";
 import { db } from '../../config/firebase';
 import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';

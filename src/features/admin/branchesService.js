@@ -1,5 +1,5 @@
 import { withActivityId } from '../../config/activity.js';
-import { collection, doc, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, writeBatch } from '../../config/scopedFirestore.js';
 import { auth, db } from '../../config/firebase';
 
 const assertAdmin = () => {

@@ -11,7 +11,7 @@ import {
   query,
   orderBy,
   writeBatch
-} from "firebase/firestore";
+} from "../../config/scopedFirestore.js";
 
 const COLLECTION_NAME = "column_constraints";
 

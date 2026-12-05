@@ -1,6 +1,6 @@
 import { withActivityId } from '../../config/activity.js';
 import React, { useState, useEffect, useMemo } from 'react';
-import { collection, query, where, getDocs, getDoc, doc, runTransaction, Timestamp, serverTimestamp, orderBy, arrayUnion } from "firebase/firestore";
+import { collection, query, where, getDocs, getDoc, doc, runTransaction, Timestamp, serverTimestamp, orderBy, arrayUnion } from "../../config/scopedFirestore.js";
 import { db } from '../../config/firebase';
 import * as XLSX from 'xlsx';
 

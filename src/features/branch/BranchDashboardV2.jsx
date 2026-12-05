@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
-import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, getDoc } from "../../config/scopedFirestore.js";
 import { db, auth } from '../../config/firebase';
 import { onAuthStateChanged } from "firebase/auth";
 

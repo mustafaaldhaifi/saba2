@@ -1,4 +1,4 @@
-import { withActivityId } from '../../config/activity.js';
+import { currentActivityId, withActivityId } from '../../config/activity.js';
 import {
   collection,
   deleteDoc,
@@ -13,7 +13,7 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from 'firebase/firestore';
+} from '../../config/scopedFirestore.js';
 import { auth, db } from '../../config/firebase';
 import { RESPONSE_STATUS, SURVEY_STATUS } from './surveyConstants';
 import { cleanSurveyAnswers, validateSurveyAnswers } from './surveyValidation';
@@ -27,9 +27,10 @@ const ACCESS_OVERRIDES = 'surveyAccessOverrides';
 const surveyCache = { value: null, expiresAt: 0 };
 const responseCache = new Map();
 const CACHE_MS = 60_000;
+const cacheKey = surveyId => `${currentActivityId()}:${surveyId}`;
 
 export const updateCachedSurveyResponse = (response) => {
-  const cached = responseCache.get(response.surveyId);
+  const cached = responseCache.get(cacheKey(response.surveyId));
   if (cached) cached.value = cached.value.map((item) => item.id === response.id ? response : item);
 };
 
@@ -179,12 +180,13 @@ export const getBranches = async () => {
 };
 
 export const getSurveys = async () => {
-  if (surveyCache.value && Date.now() < surveyCache.expiresAt) return surveyCache.value;
+  if (surveyCache.activityId === currentActivityId() && surveyCache.value && Date.now() < surveyCache.expiresAt) return surveyCache.value;
   const snapshot = await getDocs(collection(db, SURVEYS));
   surveyCache.value = snapshot.docs
     .map((survey) => ({ id: survey.id, ...survey.data() }))
     .sort((first, second) => (second.createdAt?.seconds || 0) - (first.createdAt?.seconds || 0));
   surveyCache.expiresAt = Date.now() + CACHE_MS;
+  surveyCache.activityId = currentActivityId();
   return surveyCache.value;
 };
 
@@ -418,7 +420,7 @@ export const correctSurveyResponse = async ({ response, survey, answers, userId 
     editedAt: serverTimestamp(),
   }));
   await batch.commit();
-  responseCache.delete(response.surveyId);
+  responseCache.delete(cacheKey(response.surveyId));
   return cleanedAnswers;
 };
 
@@ -464,7 +466,7 @@ export const changeInventoryProductAnswer = async ({ responseId, productId, actu
       previousAnswer: previous, newAnswer: nextAnswers[productId] || null,
       editedBy: userId, editedAt: serverTimestamp(),
     }));
-    responseCache.delete(response.surveyId);
+    responseCache.delete(cacheKey(response.surveyId));
     return nextAnswers;
   });
 };
@@ -625,7 +627,7 @@ export const transferInventoryDifference = async ({ responseId, productId, expec
     }));
     return nextAnswers;
   });
-  responseCache.delete(response.surveyId);
+  responseCache.delete(cacheKey(response.surveyId));
   return { inventoryAnswers, targetDate };
 };
 
@@ -710,7 +712,7 @@ export const deleteDuplicateInventoryRecord = async ({ responseId, productId, ta
     transaction.delete(selectedRef);
     if (markerRef && marker?.exists()) transaction.update(markerRef, withActivityId({ updatedAt: serverTimestamp() }));
   });
-  responseCache.delete(response.surveyId);
+  responseCache.delete(cacheKey(response.surveyId));
 };
 
 /**
@@ -754,7 +756,7 @@ export const resetBranchSurveyResponse = async ({ responseId, surveyId, branchId
     // STEP 3: Removing this one response makes the current occurrence pending again.
     transaction.delete(responseReference);
   });
-  responseCache.delete(surveyId);
+  responseCache.delete(cacheKey(surveyId));
 };
 
 export const getResponsesByMonth = async (month) => {
@@ -764,11 +766,11 @@ export const getResponsesByMonth = async (month) => {
 };
 
 export const getResponsesForSurvey = async (surveyId) => {
-  const cached = responseCache.get(surveyId);
+  const cached = responseCache.get(cacheKey(surveyId));
   if (cached && Date.now() < cached.expiresAt) return cached.value;
   const snapshot = await getDocs(query(collection(db, RESPONSES), where('surveyId', '==', surveyId)));
   const value = snapshot.docs.map((response) => ({ id: response.id, ...response.data() }));
-  responseCache.set(surveyId, { value, expiresAt: Date.now() + CACHE_MS });
+  responseCache.set(cacheKey(surveyId), { value, expiresAt: Date.now() + CACHE_MS });
   return value;
 };
 
@@ -781,7 +783,7 @@ const deleteDocuments = async (documents) => {
 };
 
 export const deleteSurveyMonth = async (surveyId, month) => {
-  responseCache.delete(surveyId);
+  responseCache.delete(cacheKey(surveyId));
   const responses = await getDocs(query(collection(db, RESPONSES), where('surveyId', '==', surveyId)));
   const revisions = await getDocs(query(collection(db, REVISIONS), where('surveyId', '==', surveyId)));
   const grants = await getDocs(query(collection(db, ACCESS_OVERRIDES), where('surveyId', '==', surveyId)));
@@ -793,7 +795,7 @@ export const deleteSurveyMonth = async (surveyId, month) => {
 };
 
 export const deleteSurveyPermanently = async (surveyId) => {
-  responseCache.delete(surveyId);
+  responseCache.delete(cacheKey(surveyId));
   surveyCache.expiresAt = 0;
   const responses = await getDocs(query(collection(db, RESPONSES), where('surveyId', '==', surveyId)));
   const revisions = await getDocs(query(collection(db, REVISIONS), where('surveyId', '==', surveyId)));

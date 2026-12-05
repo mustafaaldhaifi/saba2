@@ -8,7 +8,6 @@ export const NotFoundPage = ({ unavailable = false }) => (
         <div>
             <h1>{unavailable ? 'تعذر التحقق من النشاط' : 'الصفحة غير موجودة'}</h1>
             <p>{unavailable ? 'تحقق من الاتصال ثم أعد تحميل الصفحة.' : 'تأكد من رابط النشاط وحاول مرة أخرى.'}</p>
-            <a href="/saba-613a3/login">العودة للرئيسية</a>
         </div>
     </main>
 );
@@ -35,7 +34,7 @@ const ActivityGate = () => {
     if (result.id !== activityId || result.status === 'loading') return <div className="page-center">جاري التحقق من النشاط...</div>;
     if (result.status === 'missing') return <Navigate to="/404" replace />;
     if (result.status === 'unavailable') return <Navigate to="/activity-unavailable" replace />;
-    return <Outlet />;
+    return <Outlet key={activityId} />;
 };
 
 export default ActivityGate;

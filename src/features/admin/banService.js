@@ -1,5 +1,5 @@
 import { withActivityId } from '../../config/activity.js';
-import { collection, doc, getDocs, query, runTransaction, serverTimestamp, Timestamp, where } from 'firebase/firestore';
+import { collection, doc, getDocs, query, runTransaction, serverTimestamp, Timestamp, where } from '../../config/scopedFirestore.js';
 import { auth, db } from '../../config/firebase';
 
 const ADMIN_BAN_ITEM_ID = 'administrative';

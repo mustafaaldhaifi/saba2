@@ -1,5 +1,5 @@
 import { db } from './src/config/firebase.js';
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs } from "../config/scopedFirestore.js";
 
 async function listCollections() {
   // Firestore client SDK doesn't support listing collections directly easily in browser without cloud functions usually, 

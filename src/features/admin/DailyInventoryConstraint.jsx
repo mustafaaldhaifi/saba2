@@ -1,6 +1,6 @@
 import { withActivityId } from '../../config/activity.js';
 import { useEffect, useState } from 'react';
-import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot, serverTimestamp, setDoc } from '../../config/scopedFirestore.js';
 import { auth, db } from '../../config/firebase';
 import { getZonedDateTime } from '../surveys/surveySchedule';
 import './dailyInventoryConstraint.css';

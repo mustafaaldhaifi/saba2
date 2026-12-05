@@ -3,7 +3,7 @@ import { withActivityId } from '../../config/activity.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../layouts/DashboardLayout';
-import { collection, query, where, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, setDoc, orderBy, Timestamp, writeBatch } from "firebase/firestore";
+import { collection, query, where, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, setDoc, orderBy, Timestamp, writeBatch } from "../../config/scopedFirestore.js";
 import { db } from '../../config/firebase';
 import MonthlyBranchReport from './MonthlyBranchReport';
 import GlobalMonthlyReport from './GlobalMonthlyReport';
