@@ -20,6 +20,7 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
   const menuRef = useRef(null);
   const entries = Object.entries(response.inventoryAnswers || {});
   const [selectedIds, setSelectedIds] = useState([]);
+  const [targetField, setTargetField] = useState('add');
   const [transferRun, setTransferRun] = useState(null);
   const [duplicateCase, setDuplicateCase] = useState(null);
   const [openingDuplicates, setOpeningDuplicates] = useState(null);
@@ -107,6 +108,7 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
   const transferSelected = async () => {
     // STEP 1: Only currently outstanding answers are included in this run.
     const ids = [...selectedTransferable];
+    const selectedField = targetField;
     if (!ids.length || busy || editingId) return;
     setBusy(true);
     setError('');
@@ -121,6 +123,7 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
         const { inventoryAnswers, targetDate } = await transferInventoryDifference({
           responseId: response.id, productId,
           expectedDifference: currentResponse.inventoryAnswers[productId].difference,
+          targetField: selectedField,
           userId: auth.currentUser?.uid || null,
         });
         currentResponse = { ...currentResponse, inventoryAnswers };
@@ -239,11 +242,24 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
         </div>
       </div>
       <div className="survey-transfer-toolbar">
-        <label className="survey-inline-check"><input type="checkbox" disabled={busy || !transferableIds.length}
-          checked={transferableIds.length > 0 && transferableIds.every((id) => selectedTransferable.includes(id))}
-          onChange={(event) => setSelectedIds(event.target.checked ? transferableIds : [])} />تحديد الكل / إلغاء تحديد الكل</label>
-        <span>المحدد: {selectedTransferable.length}</span>
-        <button type="button" className="btn btn-primary" disabled={busy || !!editingId || !selectedTransferable.length} onClick={transferSelected}>ترحيل المحدد إلى آخر يوم جرد</button>
+        <div className="survey-transfer-selection">
+          <label className="survey-inline-check"><input type="checkbox" disabled={busy || !transferableIds.length}
+            checked={transferableIds.length > 0 && transferableIds.every((id) => selectedTransferable.includes(id))}
+            onChange={(event) => setSelectedIds(event.target.checked ? transferableIds : [])} />تحديد الكل / إلغاء تحديد الكل</label>
+          <span>المحدد: {selectedTransferable.length}</span>
+        </div>
+        <div className="survey-transfer-actions">
+          <label className="survey-transfer-target">العمود في آخر يوم جرد
+            <select className="input-field" value={targetField} disabled={busy} onChange={(event) => setTargetField(event.target.value)}>
+              <option value="add">الجرد</option><option value="staffMeal">وجبة موظف</option>
+              <option value="freeIncrease">تعويض زبون</option><option value="damaged">تالف</option>
+              <option value="transfer">تحويل</option>
+            </select>
+          </label>
+          <button type="button" className="survey-transfer-button" title="ترحيل المحدد" aria-label="ترحيل المحدد إلى العمود المختار في آخر يوم جرد" disabled={busy || !!editingId || !selectedTransferable.length} onClick={transferSelected}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3" /></svg>
+          </button>
+        </div>
       </div>
       {transferRun && <div className={transferRun.done && transferRun.succeeded === transferRun.total ? 'survey-success' : 'survey-transfer-progress'} role="status" aria-live="polite">
         {transferRun.done ? transferRun.succeeded === transferRun.total ? 'اكتمل ترحيل جميع الأصناف المحددة.' : 'اكتملت المحاولة؛ راجع الأصناف التي تعذر ترحيلها.' : 'جارٍ ترحيل الأصناف...'}

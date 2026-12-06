@@ -482,10 +482,13 @@ const inventoryDateKey = (timestamp) => new Intl.DateTimeFormat('en-CA', {
  * 2. Recheck the response, latest day, and balances in the transaction.
  * 3. Apply the outstanding adjustment, preserve the reason and reference date, and zero the difference together.
  */
-export const transferInventoryDifference = async ({ responseId, productId, expectedDifference, userId }) => {
+export const transferInventoryDifference = async ({ responseId, productId, expectedDifference, userId, targetField = 'add' }) => {
   // STEP 1: Resolve document identities from the latest saved day; never use the survey's old reference day.
   if (auth.currentUser?.email?.toLowerCase() !== 'admin@saba321.com' || !userId || userId !== auth.currentUser.uid) {
     throw new Error('ترحيل الفروقات متاح للإدارة فقط.');
+  }
+  if (!['add', 'staffMeal', 'freeIncrease', 'damaged', 'transfer'].includes(targetField)) {
+    throw new Error('عمود الترحيل غير صالح.');
   }
   const responseRef = doc(db, RESPONSES, responseId);
   const responseSnapshot = await getDoc(responseRef);
@@ -596,18 +599,27 @@ export const transferInventoryDifference = async ({ responseId, productId, expec
         Number(daySummary.add || 0) !== oldAdd || oldOpening !== oldClosing) {
       throw new Error('أرصدة الجرد وملخصه غير متطابقة لهذا الصنف؛ راجعها قبل الترحيل.');
     }
-    const { rawDifference, pending, nextAdd, nextClosing } = calculateInventoryTransfer(previous, report.data());
+    const transfer = calculateInventoryTransfer(previous, report.data(), targetField);
+    const { rawDifference, pending, nextClosing } = transfer;
+    const reportField = transfer.fieldKey || 'add';
+    const summaryField = targetField === 'damaged' && daySummary.dameged !== undefined ? 'dameged' : targetField;
+    if (targetField !== 'add' && Number(daySummary[summaryField] || 0) !== Number(report.data()[reportField] || 0)) {
+      throw new Error('قيمة العمود المختار في الجرد والملخص غير متطابقة؛ راجعها قبل الترحيل.');
+    }
 
     // STEP 3: Keep the branch's reason beside its reference inventory date in the daily note.
     const notePart = `(الجرد: ${String(previous.reason).trim()}، تاريخ الجرد: ${previous.referenceDate || targetDate})`;
     const oldNote = String(report.data().note || '').trim();
     const newNote = oldNote.split(' | ').includes(notePart) ? oldNote : oldNote ? `${oldNote} | ${notePart}` : notePart;
     transaction.update(reportRef, withActivityId({
-      add: nextAdd, closeStock: nextClosing, note: newNote, updatedAt: serverTimestamp(),
+      [reportField]: targetField === 'add' ? transfer.nextAdd : transfer.nextValue,
+      closeStock: nextClosing, note: newNote, updatedAt: serverTimestamp(),
     }));
     if (pending !== 0) {
       transaction.update(openingRef, withActivityId({ openingStockQnt: nextClosing, updatedAt: serverTimestamp() }));
-      const newDay = { ...daySummary, add: nextAdd, closeStock: nextClosing };
+      const newDay = { ...daySummary,
+        [summaryField]: targetField === 'add' ? transfer.nextAdd : transfer.nextValue,
+        closeStock: nextClosing };
       transaction.set(summaryRef, withActivityId(literalDay
         ? { [`days.${dayKey}`]: newDay, updatedAt: serverTimestamp() }
         : { days: { [dayKey]: newDay }, updatedAt: serverTimestamp() }), { merge: true });
@@ -622,7 +634,8 @@ export const transferInventoryDifference = async ({ responseId, productId, expec
       surveyId: currentResponse.surveyId, responseId, branchId, productId,
       month: currentResponse.month || currentResponse.occurrenceDate?.slice(0, 7),
       action: 'transfer_inventory_difference', previousAnswer: previous,
-      newAnswer: nextAnswers[productId], transferredAmount: pending, targetDate,
+      newAnswer: nextAnswers[productId], transferredAmount: targetField === 'add' ? pending : -pending,
+      targetField, targetDate,
       editedBy: userId, editedAt: serverTimestamp(),
     }));
     return nextAnswers;

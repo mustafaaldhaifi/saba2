@@ -36,3 +36,31 @@ test('correcting an auto-posted surplus to zero requires a reversal', () => {
     { add: 8, closeStock: 18 },
   ), { rawDifference: 0, pending: -8, nextAdd: 0, nextClosing: 10 });
 });
+
+test('outgoing columns receive a positive quantity while reducing closing stock', () => {
+  for (const field of ['staffMeal', 'damaged', 'transfer']) {
+    const result = calculateInventoryTransfer(
+      { expectedQuantity: 10, actualQuantity: 7, difference: -3, appliedSurplus: 0 },
+      { add: 2, closeStock: 12, [field]: 4 }, field,
+    );
+    assert.equal(result.nextValue, 7);
+    assert.equal(result.nextClosing, 9);
+    assert.equal(result.fieldKey, field);
+  }
+});
+
+test('compensation is positive and follows its incoming stock convention', () => {
+  const result = calculateInventoryTransfer(
+    { expectedQuantity: 10, actualQuantity: 7, difference: -3 },
+    { add: 2, closeStock: 12, freeIncrease: 4 }, 'freeIncrease',
+  );
+  assert.equal(result.nextValue, 7);
+  assert.equal(result.nextClosing, 15);
+});
+
+test('a positive correction cannot be forced into an outgoing positive column', () => {
+  assert.throws(() => calculateInventoryTransfer(
+    { expectedQuantity: 10, actualQuantity: 13, difference: 3 },
+    { add: 0, closeStock: 13 }, 'staffMeal',
+  ));
+});

@@ -1,5 +1,6 @@
 /** Calculates the stock change still owed after the survey's initial surplus posting. */
-export const calculateInventoryTransfer = (answer, report) => {
+export const calculateInventoryTransfer = (answer, report, field = 'add') => {
+  if (!['add', 'staffMeal', 'freeIncrease', 'damaged', 'transfer'].includes(field)) throw new Error('عمود الترحيل غير صالح.');
   const actual = Number(answer.actualQuantity);
   const expected = Number(answer.expectedQuantity);
   const difference = Number(answer.difference);
@@ -12,7 +13,15 @@ export const calculateInventoryTransfer = (answer, report) => {
     throw new Error('قيمة الفارق أو رصيد الجرد غير صالح.');
   }
   const pending = difference - appliedSurplus;
-  return { rawDifference: actual - expected, pending, nextAdd: add + pending, nextClosing: closing + pending };
+  if (field === 'add') return { rawDifference: actual - expected, pending, nextAdd: add + pending, nextClosing: closing + pending };
+  if (pending > 0) throw new Error('لا يمكن ترحيل عكس الفارق إلى هذا العمود بالموجب؛ اختر الجرد.');
+  const fieldKey = field === 'damaged' && report.dameged !== undefined ? 'dameged' : field;
+  const oldValue = Number(report[fieldKey] || 0);
+  if (!Number.isFinite(oldValue)) throw new Error('قيمة العمود المختار غير صالحة.');
+  const amount = -pending;
+  return { rawDifference: actual - expected, pending, fieldKey,
+    nextValue: oldValue + amount,
+    nextClosing: closing + (field === 'freeIncrease' ? amount : -amount) };
 };
 
 /** Excludes unchanged surplus that was fully posted when the survey was submitted. */
