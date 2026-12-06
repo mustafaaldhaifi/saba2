@@ -151,14 +151,15 @@ const DashboardLayout = ({ children, title, role }) => {
                     ➜
                 </button>
 
-                <div className="sidebar-header" style={{ padding: '2rem', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '89px' }}>
-                    <div>
+                <div className="sidebar-header">
+                    <div className="sidebar-brand">
                         <h2 className="sidebar-header-text" style={{ color: 'hsl(var(--color-primary))', fontSize: '1.5rem', fontWeight: '800', whiteSpace: 'nowrap' }}>نظام سبأ</h2>
                         <span className="sidebar-header-text" style={{ fontSize: '0.85rem', color: 'hsl(var(--color-text-muted))', whiteSpace: 'nowrap' }}>
                             {role === 'admin' ? 'لوحة الإدارة' : 'لوحة الفرع'}
                         </span>
-                        {isSidebarCollapsed && <h2 style={{ color: 'hsl(var(--color-primary))', fontSize: '1.5rem', fontWeight: '800', margin: 0 }}>S</h2>}
+                        {isSidebarCollapsed && <h2 className="sidebar-brand-initial" style={{ color: 'hsl(var(--color-primary))', fontSize: '1.5rem', fontWeight: '800', margin: 0 }}>S</h2>}
                     </div>
+                    {role === 'admin' && <ActivitySwitcher />}
                     {/* Close button for mobile */}
                     <button
                         className="menu-toggle"
@@ -267,63 +268,40 @@ const DashboardLayout = ({ children, title, role }) => {
 
             {/* Main Content */}
             <main className={`main-content ${isSidebarCollapsed ? 'collapsed' : ''}`}>
-                <header style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '2rem'
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <header className="dashboard-page-header">
+                    <div className="dashboard-page-heading">
                         <button
-                            className="menu-toggle"
+                            className="menu-toggle dashboard-menu-toggle"
+                            type="button"
+                            aria-label="فتح القائمة"
                             onClick={toggleSidebarMobile}
-                            style={{ fontSize: '1.5rem', padding: '0.5rem' }}
                         >
                             &#9776; {/* Hamburger Icon */}
                         </button>
-                        <h1 style={{ fontSize: '1.75rem', fontWeight: '700', margin: 0 }}>{title}</h1>
+                        <h1>{title}</h1>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        {role === 'admin' && <ActivitySwitcher />}
+                    <div className="dashboard-header-account">
                         {/* Version Badge */}
-                        <div style={{
-                            fontSize: '0.75rem',
-                            color: '#64748b',
-                            backgroundColor: '#f1f5f9',
-                            padding: '0.25rem 0.5rem',
-                            borderRadius: '12px',
-                            border: '1px solid #e2e8f0'
-                        }}>
+                        <div className="dashboard-version">
                             v2.8
                         </div>
 
                         {/* Use Name Display */}
-                        <div style={{ textAlign: 'right' }}>
+                        <div className="dashboard-account-name">
                             {userName && (
-                                <div style={{ fontWeight: '600', color: 'hsl(var(--color-primary))', fontSize: '0.95rem' }}>
+                                <div className="dashboard-user-name">
                                     {userName}
                                 </div>
                             )}
                             {userCity && (
-                                <div style={{ fontSize: '0.8rem', color: 'hsl(var(--color-text-muted))' }}>
+                                <div className="dashboard-user-city">
                                     {userCity}
                                 </div>
                             )}
                         </div>
 
-                        <div style={{
-                            width: '40px',
-                            height: '40px',
-                            borderRadius: '50%',
-                            backgroundColor: 'hsl(var(--color-primary))',
-                            color: 'white',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 'bold',
-                            boxShadow: 'var(--shadow-sm)'
-                        }}>
+                        <div className="dashboard-account-avatar" aria-label={userName || (role === 'admin' ? 'مدير' : 'فرع')}>
                             {role === 'admin' ? 'A' : 'B'}
                         </div>
                     </div>

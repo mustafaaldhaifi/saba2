@@ -41,10 +41,10 @@ const ActivitySwitcher = () => {
     if (!isAdmin) return null;
 
     return (
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span>النشاط</span>
+        <label className="activity-switcher">
+            <span className="activity-switcher-label">النشاط</span>
             <select aria-label="تبديل النشاط" value={currentId} onChange={switchActivity}
-                disabled={!activities.length} style={{ maxWidth: '180px', padding: '0.45rem', borderRadius: '6px' }}>
+                disabled={!activities.length}>
                 {!activities.some(item => item.id === currentId) && <option value={currentId}>{currentId}</option>}
                 {activities.map(item => <option key={item.id} value={item.id}>{item.name} ({item.id})</option>)}
             </select>

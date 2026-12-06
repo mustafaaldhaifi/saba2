@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { auth } from '../../config/firebase';
 import { changeInventoryProductAnswer, deleteDuplicateInventoryRecord, transferInventoryDifference } from './surveyService';
+import { deleteDuplicateOpeningStock, getDuplicateOpeningStocks } from './openingStockDuplicates';
 import { canTransferInventoryDifference } from './inventoryTransferMath';
 
 const duplicateRecordTime = (millis) => millis
@@ -13,16 +14,89 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [loadingOpeningDuplicates, setLoadingOpeningDuplicates] = useState(false);
+  const [openingLoadError, setOpeningLoadError] = useState('');
+  const menuRef = useRef(null);
   const entries = Object.entries(response.inventoryAnswers || {});
   const [selectedIds, setSelectedIds] = useState([]);
   const [transferRun, setTransferRun] = useState(null);
   const [duplicateCase, setDuplicateCase] = useState(null);
+  const [openingDuplicates, setOpeningDuplicates] = useState(null);
+  const [openingMessage, setOpeningMessage] = useState('');
+  const [openingMessageError, setOpeningMessageError] = useState(false);
   const [duplicateMessage, setDuplicateMessage] = useState('');
   const [duplicateMessageError, setDuplicateMessageError] = useState(false);
   const [deletingDuplicateId, setDeletingDuplicateId] = useState('');
   const transferableIds = entries.filter(([, answer]) => canTransferInventoryDifference(answer))
     .map(([productId]) => productId);
   const selectedTransferable = selectedIds.filter((id) => transferableIds.includes(id));
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const closeOnOutside = (event) => {
+      if (!menuRef.current?.contains(event.target) && !loadingOpeningDuplicates) setMenuOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape' && !loadingOpeningDuplicates) setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [menuOpen, loadingOpeningDuplicates]);
+
+  const showOpeningDuplicates = async () => {
+    if (busy) return;
+    setBusy(true);
+    setLoadingOpeningDuplicates(true);
+    setOpeningLoadError('');
+    setOpeningMessage('');
+    setOpeningMessageError(false);
+    try {
+      setOpeningDuplicates(await getDuplicateOpeningStocks({ branchId: branch.id, userId: auth.currentUser?.uid }));
+      setMenuOpen(false);
+    } catch (loadError) {
+      setOpeningLoadError(loadError.message || 'تعذر تحميل الأرصدة الافتتاحية.');
+    } finally {
+      setLoadingOpeningDuplicates(false);
+      setBusy(false);
+    }
+  };
+
+  const removeOpeningDuplicate = async (productGroup, record) => {
+    const keeper = productGroup.records.find((item) => item.id !== record.id);
+    if (!keeper || !openingDuplicates || !window.confirm(
+      `تأكيد حذف الرصيد الافتتاحي للصنف «${productGroup.productName}»؟\n` +
+      `سيُحذف السجل ${record.id} (الرصيد: ${record.openingStockQnt ?? 'غير محدد'}).\n` +
+      `سيبقى السجل ${keeper.id} (الرصيد: ${keeper.openingStockQnt ?? 'غير محدد'}). لا يمكن التراجع عن الحذف من هذه الشاشة.`
+    )) return;
+    setBusy(true);
+    setDeletingDuplicateId(record.id);
+    setOpeningMessage('');
+    setOpeningMessageError(false);
+    try {
+      await deleteDuplicateOpeningStock({
+        branchId: branch.id, productId: productGroup.productId,
+        documentId: record.id, keeperId: keeper.id, userId: auth.currentUser?.uid,
+        expectedOpeningStock: record.openingStockQnt, expectedUpdatedAt: record.updatedAt,
+        expectedKeeperOpeningStock: keeper.openingStockQnt, expectedKeeperUpdatedAt: keeper.updatedAt,
+      });
+      setOpeningDuplicates((current) => ({ ...current, groups: current.groups.map((group) =>
+        group.productId === productGroup.productId
+          ? { ...group, records: group.records.filter((item) => item.id !== record.id) }
+          : group).filter((group) => group.records.length > 1) }));
+      setOpeningMessage('حُذف السجل المحدد مع الاحتفاظ بنسخة في سجل المراجعات.');
+    } catch (deleteError) {
+      setOpeningMessage(deleteError.message || 'تعذر حذف السجل. حدّث القائمة وحاول مجددًا.');
+      setOpeningMessageError(true);
+    } finally {
+      setDeletingDuplicateId('');
+      setBusy(false);
+    }
+  };
 
   /**
    * Transfers selected answers one at a time so each item has an independent result.
@@ -146,7 +220,24 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
 
   return <div className="survey-modal-backdrop" role="presentation" onMouseDown={busy ? undefined : onClose}>
     <section className="survey-modal survey-response-details" role="dialog" aria-modal="true" aria-label="إجابات جرد الأصناف" onMouseDown={(event) => event.stopPropagation()}>
-      <div className="survey-modal-header"><div><h2>إجابات جرد الأصناف</h2><p>{branch.name || branch.id} · {response.occurrenceDate || response.month}</p></div><button type="button" className="survey-close" disabled={busy} onClick={onClose}>×</button></div>
+      <div className="survey-modal-header"><div><h2>إجابات جرد الأصناف</h2><p>{branch.name || branch.id} · {response.occurrenceDate || response.month}</p></div>
+        <div className="survey-modal-header-actions">
+          <div className="survey-more-wrap" ref={menuRef}>
+            <button type="button" className="survey-more-button" aria-label="المزيد من الإجراءات" aria-haspopup="true" aria-expanded={menuOpen}
+              aria-busy={loadingOpeningDuplicates} disabled={busy} onClick={() => setMenuOpen((open) => !open)}>
+              {loadingOpeningDuplicates ? <span className="survey-loading-spinner" aria-hidden="true" /> : <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>}
+            </button>
+            {menuOpen && <div className="survey-more-menu">
+              <button type="button" disabled={busy} onClick={showOpeningDuplicates}>
+                {loadingOpeningDuplicates && <span className="survey-loading-spinner" aria-hidden="true" />}
+                {loadingOpeningDuplicates ? 'جارٍ جلب الأرصدة الافتتاحية...' : 'تصحيح الأرصدة الافتتاحية'}
+              </button>
+              {openingLoadError && <p role="alert">{openingLoadError}</p>}
+            </div>}
+          </div>
+          <button type="button" className="survey-close" disabled={busy} onClick={onClose}>×</button>
+        </div>
+      </div>
       <div className="survey-transfer-toolbar">
         <label className="survey-inline-check"><input type="checkbox" disabled={busy || !transferableIds.length}
           checked={transferableIds.length > 0 && transferableIds.every((id) => selectedTransferable.includes(id))}
@@ -177,10 +268,30 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
             answer.settledAt && Number(answer.difference) === 0 ? `تم الترحيل · ${answer.settledOnDate || ''}` :
             Number(answer.difference) > 0 && answer.settledDifference === undefined &&
               Number(answer.difference) === Number(answer.appliedSurplus || 0) ? 'أضيف الفائض للجرد عند الإرسال' : '—'}</td>
-          <td>{editingId === productId ? <><button type="button" className="btn btn-primary" disabled={busy || actual === ''} onClick={() => applyChange(productId)}>حفظ</button><button type="button" className="btn survey-secondary" disabled={busy} onClick={() => setEditingId('')}>إلغاء</button></> : <><button type="button" className="btn survey-secondary" disabled={busy} onClick={() => { setEditingId(productId); setActual(String(answer.actualQuantity ?? '')); setReason(answer.reason || ''); }}>تعديل</button><button type="button" className="btn survey-danger" disabled={busy} onClick={() => applyChange(productId, true)}>حذف</button></>}</td>
+          <td><div className="survey-row-actions">{editingId === productId ? <><button type="button" className="survey-icon-button survey-icon-save" title="حفظ" aria-label={`حفظ تعديل ${answer.productName}`} disabled={busy || actual === ''} onClick={() => applyChange(productId)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg></button><button type="button" className="survey-icon-button" title="إلغاء" aria-label={`إلغاء تعديل ${answer.productName}`} disabled={busy} onClick={() => setEditingId('')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button></> : <><button type="button" className="survey-icon-button" title="تعديل" aria-label={`تعديل ${answer.productName}`} disabled={busy} onClick={() => { setEditingId(productId); setActual(String(answer.actualQuantity ?? '')); setReason(answer.reason || ''); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4Z" /></svg></button><button type="button" className="survey-icon-button survey-icon-delete" title="حذف" aria-label={`حذف ${answer.productName}`} disabled={busy} onClick={() => applyChange(productId, true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v7m4-7v7" /></svg></button></>}</div></td>
         </tr>)}
       </tbody></table>{!entries.length && <p>لا توجد إجابات أصناف لهذا الفرع.</p>}</div>
       {error && <p className="survey-error">{error}</p>}
+      {openingDuplicates && <div className="survey-duplicate-backdrop" role="presentation">
+        <section className="survey-duplicate-dialog" role="dialog" aria-modal="true" aria-label="تصحيح الأرصدة الافتتاحية">
+          <div className="survey-modal-header"><div><h3>تصحيح الأرصدة الافتتاحية</h3><p>{branch.name || branch.id}</p></div>
+            <button type="button" className="survey-close" aria-label="إغلاق" disabled={busy} onClick={() => setOpeningDuplicates(null)}>×</button></div>
+          <p>اختر السجل المراد حذفه لكل صنف بعد مراجعة الرصيد ومعرّف السجل. سيبقى سجل آخر للصنف.</p>
+          {openingDuplicates.groups.length ? openingDuplicates.groups.map((productGroup) =>
+            <div className="survey-duplicate-group" key={productGroup.productId}>
+              <h4>{productGroup.productName} ({productGroup.records.length} أرصدة افتتاحية)</h4>
+              {productGroup.records.map((record) => <div className="survey-duplicate-record" key={record.id}>
+                <div><strong>الرصيد: {record.openingStockQnt ?? 'غير محدد'}</strong>
+                  <span>المعرّف: <bdi>{record.id}</bdi></span>
+                  <span>الإنشاء: {duplicateRecordTime(record.createdAt)} · آخر تعديل: {duplicateRecordTime(record.updatedAt)}</span>
+                </div>
+                <button type="button" className="btn survey-danger" disabled={busy || productGroup.records.length <= 1}
+                  onClick={() => removeOpeningDuplicate(productGroup, record)}>{deletingDuplicateId === record.id ? 'جارٍ الحذف...' : 'حذف هذا السجل'}</button>
+              </div>)}
+            </div>) : <p className="survey-success">لا توجد أرصدة افتتاحية متكررة حاليًا لهذا الفرع.</p>}
+          {openingMessage && <p className={openingMessageError ? 'survey-error' : 'survey-success'} role="status">{openingMessage}</p>}
+        </section>
+      </div>}
       {duplicateCase && <div className="survey-duplicate-backdrop" role="presentation">
         <section className="survey-duplicate-dialog" role="dialog" aria-modal="true" aria-label="السجلات المكررة">
           <div className="survey-modal-header"><div><h3>سجلات مكررة: {duplicateCase.productName}</h3><p>{branch.name || branch.id} · آخر يوم جرد {duplicateCase.targetDate}</p></div>
