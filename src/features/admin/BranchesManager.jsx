@@ -1,6 +1,7 @@
 import { activityStorage } from '../../config/activityStorage.js';
 import { accountDomain } from '../../config/accountEmail.js';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import { createBranch, deleteEmptyBranch, DAILY_INVENTORY_COLUMNS, getHiddenDailyInventoryColumns, loadBranches, saveBranchStockVisibility } from './branchesService';
 import { banBranch, grantBanAttempt, initializeBranchBans, loadBanAttempts, unbanBranch } from './banService';
@@ -31,6 +32,8 @@ const BranchesManager = () => {
   const [newBranch, setNewBranch] = useState({ name: '', loginName: '', password: '', city: 'ryad', order: 1 });
   const [creatingBranch, setCreatingBranch] = useState(false);
   const [deletingId, setDeletingId] = useState('');
+  const [openMenuId, setOpenMenuId] = useState('');
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   const activeIds = branches.filter((branch) => branch.status !== 'archived').map((branch) => branch.id);
   const visibleBranches = branches.filter((branch) =>
     (cityFilter === 'all' || (branch.city === 'other' ? 'other' : 'riyadh') === cityFilter) &&
@@ -101,6 +104,37 @@ const BranchesManager = () => {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const closeOnOutside = (event) => {
+      if (!event.target.closest?.('.branches-action-menu, .branches-action-list')) setOpenMenuId('');
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setOpenMenuId('');
+    };
+    const closeOnEscapeOrScroll = () => setOpenMenuId('');
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('scroll', closeOnEscapeOrScroll, true);
+    window.addEventListener('resize', closeOnEscapeOrScroll);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('scroll', closeOnEscapeOrScroll, true);
+      window.removeEventListener('resize', closeOnEscapeOrScroll);
+    };
+  }, [openMenuId]);
+
+  const toggleActionMenu = (event, branchId) => {
+    if (openMenuId === branchId) { setOpenMenuId(''); return; }
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenuPosition({
+      left: Math.max(8, Math.min(rect.right - 200, window.innerWidth - 208)),
+      top: window.innerHeight - rect.bottom < 160 ? Math.max(8, rect.top - 150) : rect.bottom + 6,
+    });
+    setOpenMenuId(branchId);
+  };
 
   const toggleBranch = (branchId) => {
     setSelectedIds((current) => current.includes(branchId)
@@ -188,6 +222,10 @@ const BranchesManager = () => {
       <header><h1>الفروع</h1><p>اختر الفروع، ثم اضبط ظهور أعمدة الجرد لكل فرع مع إدارة حالة الحظر.</p></header>
       {message && <p className="branches-success" role="status">{message}</p>}
       {error && <p className="branches-error" role="alert">{error}</p>}
+      {deletingId && <div className="branches-delete-progress" role="status" aria-live="polite">
+        <span className="branches-delete-spinner" aria-hidden="true" />
+        <span>جارٍ فحص الفرع {branches.find((branch) => branch.id === deletingId)?.name || deletingId} وحذفه، يرجى الانتظار...</span>
+      </div>}
       <form className="card branches-form" onSubmit={submitNewBranch} autoComplete="off">
         <h2>إضافة فرع</h2>
         <p className="branches-hint">سيُربط الفرع بالنشاط الحالي ويُنشأ له حساب دخول.</p>
@@ -244,22 +282,40 @@ const BranchesManager = () => {
                 <div className="branches-ban-status">
                   <span className={typeof branch.ban === 'string' || attemptExpired ? 'branches-ban-active' : 'branches-ban-clear'}>{typeof branch.ban === 'string' || attemptExpired ? 'محظور' : 'غير محظور'}</span>
                   {typeof branch.ban === 'string' && <small>{branch.ban}</small>}
+                  {banSavingId === branch.id && <small role="status">جارٍ الحفظ...</small>}
                   {attemptExpired ? <small>انتهت مهلة المحاولة الإضافية.</small> : attempts[branch.id]?.status === 'active' && <small>محاولة إضافية حتى {attempts[branch.id].expiresAt?.toDate?.().toLocaleString('ar-SA', { timeZone: SURVEY_TIMEZONE })}</small>}
                   {editingAttemptId === branch.id && <div className="branches-ban-editor">
                     <label>تنتهي المحاولة (بتوقيت الرياض)<input type="datetime-local" className="input-field" value={attemptUntil} onChange={(event) => setAttemptUntil(event.target.value)} disabled={!!banSavingId} /></label>
                     <div className="branches-ban-buttons"><button type="button" className="btn btn-primary" disabled={!!banSavingId || !attemptUntil} onClick={() => addAttempt(branch)}>منح محاولة واحدة</button><button type="button" className="btn" disabled={!!banSavingId} onClick={() => { setEditingAttemptId(''); setAttemptUntil(''); }}>إلغاء</button></div>
                   </div>}
-                  {branch.status !== 'archived' && (editingBanId === branch.id ? <div className="branches-ban-editor">
+                  {branch.status !== 'archived' && editingBanId === branch.id && <div className="branches-ban-editor">
                     <input className="input-field" aria-label={`سبب حظر ${branch.name || branch.id}`} value={banMessage} onChange={(event) => setBanMessage(event.target.value)} maxLength={500} placeholder="سبب الحظر الإداري" disabled={!!banSavingId} />
                     <div className="branches-ban-buttons"><button type="button" className="btn btn-primary" disabled={!!banSavingId || !banMessage.trim()} onClick={() => changeBan(branch, true)}>تأكيد الحظر</button><button type="button" className="btn" disabled={!!banSavingId} onClick={() => { setEditingBanId(''); setBanMessage(''); }}>إلغاء</button></div>
-                  </div> : <div className="branches-ban-buttons">
-                    {(typeof branch.ban === 'string' || attempts[branch.id]?.status === 'active') && <button type="button" className="btn" disabled={!!banSavingId} onClick={() => changeBan(branch, false)}>{banSavingId === branch.id ? 'جارٍ الحفظ...' : 'فك مباشر'}</button>}
-                    {typeof branch.ban === 'string' && <button type="button" className="btn" disabled={!!banSavingId} onClick={() => { setEditingAttemptId(branch.id); setEditingBanId(''); setAttemptUntil(`${getZonedDateTime(new Date(Date.now() + 86_400_000)).date}T23:59`); }}>محاولة إضافية</button>}
-                    <button type="button" className="btn" disabled={!!banSavingId} onClick={() => { setEditingBanId(branch.id); setBanMessage(''); }}>حظر إداري</button>
-                  </div>)}
-                  <button type="button" className="btn branches-delete-button"
-                    disabled={!!deletingId || !!banSavingId || saving || creatingBranch}
-                    onClick={() => removeBranch(branch)}>{deletingId === branch.id ? 'جارٍ فحص الفرع...' : 'حذف الفرع'}</button>
+                  </div>}
+                  <div className="branches-row-controls">
+                    {branch.status !== 'archived' && <div className="branches-action-menu">
+                      <button type="button" className="branches-icon-button" aria-label={`إجراءات الحظر للفرع ${branch.name || branch.id}`}
+                        aria-expanded={openMenuId === branch.id} aria-controls={`branch-actions-${branch.id}`}
+                        disabled={!!deletingId || !!banSavingId || saving || creatingBranch}
+                        onClick={(event) => toggleActionMenu(event, branch.id)}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
+                      </button>
+                      {openMenuId === branch.id && createPortal(<div id={`branch-actions-${branch.id}`} className="branches-action-list" dir="rtl" style={menuPosition}>
+                        {(typeof branch.ban === 'string' || attempts[branch.id]?.status === 'active') && <button type="button" onClick={() => { setOpenMenuId(''); changeBan(branch, false); }}>فك مباشر</button>}
+                        {typeof branch.ban === 'string' && <button type="button" onClick={() => { setOpenMenuId(''); setEditingAttemptId(branch.id); setEditingBanId(''); setAttemptUntil(`${getZonedDateTime(new Date(Date.now() + 86_400_000)).date}T23:59`); }}>محاولة إضافية</button>}
+                        <button type="button" onClick={() => { setOpenMenuId(''); setEditingBanId(branch.id); setEditingAttemptId(''); setBanMessage(''); }}>حظر إداري</button>
+                      </div>, document.body)}
+                    </div>}
+                    <button type="button" className="branches-icon-button branches-delete-button"
+                      aria-label={deletingId === branch.id ? `جارٍ حذف الفرع ${branch.name || branch.id}` : `حذف الفرع ${branch.name || branch.id}`}
+                      title="حذف الفرع" disabled={!!deletingId || !!banSavingId || saving || creatingBranch}
+                      onClick={() => { setOpenMenuId(''); removeBranch(branch); }}>
+                      {deletingId === branch.id ? <span className="branches-delete-spinner" aria-hidden="true" /> :
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M4 7h16M10 4h4m-8 3 1 13h10l1-13M10 11v6m4-6v6" />
+                        </svg>}
+                    </button>
+                  </div>
                 </div>
               </td>
             </tr>})}</tbody>
