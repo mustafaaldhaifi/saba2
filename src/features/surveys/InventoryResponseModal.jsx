@@ -266,11 +266,11 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
         {' '}{transferRun.finished} من {transferRun.total}، نجح {transferRun.succeeded}
         <progress value={transferRun.finished} max={transferRun.total} aria-label="تقدم ترحيل الأصناف" />
       </div>}
-      <div className="survey-table-wrap"><table className="survey-monitor-table"><thead><tr><th>تحديد</th><th>الصنف</th><th>رصيد الجرد</th><th>الموجود الفعلي</th><th>الفارق</th><th>الفائض المضاف للجرد</th><th>السبب</th><th>تاريخ الجرد</th><th>الترحيل</th><th>الإجراء</th></tr></thead><tbody>
+      <div className="survey-table-wrap"><table className="survey-monitor-table"><thead><tr><th>تحديد</th><th>الصنف</th><th>رصيد الجرد</th><th>الكميات الفائضة اليومية</th><th>الموجود الفعلي</th><th>الفارق</th><th>الفائض المضاف للجرد</th><th>السبب</th><th>تاريخ الجرد</th><th>الترحيل</th><th>الإجراء</th></tr></thead><tbody>
         {entries.map(([productId, answer]) => <tr key={productId}>
           <td><input type="checkbox" aria-label={`تحديد ${answer.productName}`} disabled={busy || !transferableIds.includes(productId)}
             checked={selectedTransferable.includes(productId)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, productId] : current.filter((id) => id !== productId))} /></td>
-          <td>{answer.productName}</td><td>{answer.expectedQuantity}</td>
+          <td>{answer.productName}</td><td>{answer.expectedQuantity}</td><td>{answer.weeklyDailyExcess ?? 0}</td>
           <td>{editingId === productId ? <input className="input-field" type="number" min="0" step="any" value={actual} onChange={(event) => setActual(event.target.value)} /> : answer.actualQuantity ?? '—'}</td>
           <td>{editingId === productId && actual !== '' ? Number(actual) - Number(answer.expectedQuantity) - Number(answer.settledDifference ?? answer.appliedSurplus ?? 0) : answer.difference ?? '—'}</td><td>{answer.appliedSurplus ?? 0}</td>
           <td>{editingId === productId ? Number(actual) - Number(answer.expectedQuantity) - Number(answer.settledDifference ?? answer.appliedSurplus ?? 0) !== 0 && <input className="input-field" value={reason} onChange={(event) => setReason(event.target.value)} placeholder={Number(actual) - Number(answer.expectedQuantity) - Number(answer.settledDifference ?? answer.appliedSurplus ?? 0) < 0 ? 'سبب النقص' : 'سبب الزيادة'} /> : answer.reason || '—'}</td>

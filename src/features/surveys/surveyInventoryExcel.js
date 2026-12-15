@@ -1,4 +1,5 @@
 export const INVENTORY_EXPORT_FIELDS = [
+  { id: 'weeklyDailyExcess', label: 'الكميات الفائضة اليومية', value: (answer) => answer ? answer.weeklyDailyExcess ?? 0 : null },
   { id: 'expectedQuantity', label: 'رصيد الجرد', value: (answer) => answer?.expectedQuantity ?? null },
   { id: 'actualQuantity', label: 'الموجود الفعلي', value: (answer) => answer?.actualQuantity ?? null },
   { id: 'difference', label: 'الفارق', value: (answer) => answer?.difference ?? null },
