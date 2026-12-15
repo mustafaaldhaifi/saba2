@@ -21,7 +21,7 @@ export const calculateInventoryTransfer = (answer, report, field = 'add') => {
   const amount = -pending;
   return { rawDifference: actual - expected, pending, fieldKey,
     nextValue: oldValue + amount,
-    nextClosing: closing + (field === 'freeIncrease' ? amount : -amount) };
+    nextClosing: closing - amount };
 };
 
 /** Excludes unchanged surplus that was fully posted when the survey was submitted. */

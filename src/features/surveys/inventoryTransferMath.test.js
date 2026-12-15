@@ -49,13 +49,13 @@ test('outgoing columns receive a positive quantity while reducing closing stock'
   }
 });
 
-test('compensation is positive and follows its incoming stock convention', () => {
+test('free increase is positive in its column and reduces closing stock', () => {
   const result = calculateInventoryTransfer(
     { expectedQuantity: 10, actualQuantity: 7, difference: -3 },
     { add: 2, closeStock: 12, freeIncrease: 4 }, 'freeIncrease',
   );
   assert.equal(result.nextValue, 7);
-  assert.equal(result.nextClosing, 15);
+  assert.equal(result.nextClosing, 9);
 });
 
 test('a positive correction cannot be forced into an outgoing positive column', () => {

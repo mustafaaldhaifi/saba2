@@ -170,8 +170,8 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
         sortedDates.forEach(date => {
             if (lastClose !== null) result[date].openingStock = lastClose;
             const day = result[date];
-            const ins = Number(day.openingStock || 0) + Number(day.received || 0) + Number(day.add || 0) + Number(day.canceled || 0) + Number(day.freeIncrease || 0);
-            const outs = Number(day.sales || 0) + Number(day.staffMeal || 0) + Number(day.damaged || 0) + Number(day.transfer || 0) + Number(day.directTransfer || 0);
+            const ins = Number(day.openingStock || 0) + Number(day.received || 0) + Number(day.add || 0) + Number(day.canceled || 0);
+            const outs = Number(day.sales || 0) + Number(day.staffMeal || 0) + Number(day.damaged || 0) + Number(day.transfer || 0) + Number(day.directTransfer || 0) + Number(day.freeIncrease || 0);
             day.closeStock = ins - outs;
             lastClose = day.closeStock;
         });
@@ -303,10 +303,10 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                             totalFree += parseFloat(cRow.freeIncrease || 0);
                         }
                     });
-                    d.closeStock = open + received + totalAdd + totalCanceled + totalFree - (totalSales + totalStaffMeal + totalDamaged + transfer + directTransfer);
+                    d.closeStock = open + received + totalAdd + totalCanceled - (totalSales + totalStaffMeal + totalDamaged + transfer + directTransfer + totalFree);
                 } else {
-                    d.closeStock = open + received + parseFloat(d.add || 0) + parseFloat(d.canceled || 0) + parseFloat(d.freeIncrease || 0)
-                        - (parseFloat(d.sales || 0) + parseFloat(d.staffMeal || 0) + parseFloat(d.damaged || 0) + transfer + directTransfer);
+                    d.closeStock = open + received + parseFloat(d.add || 0) + parseFloat(d.canceled || 0)
+                        - (parseFloat(d.sales || 0) + parseFloat(d.staffMeal || 0) + parseFloat(d.damaged || 0) + transfer + directTransfer + parseFloat(d.freeIncrease || 0));
                 }
                 lastClose = d.closeStock;
                 newData[dKey] = d;
@@ -326,8 +326,8 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                             dDates.forEach(dk => {
                                 const dr = { ...dedProd[dk] };
                                 if (dLastClose !== null) dr.openingStock = dLastClose;
-                                dr.closeStock = (parseFloat(dr.openingStock || 0) + parseFloat(dr.received || 0) + parseFloat(dr.add || 0) + parseFloat(dr.canceled || 0) + parseFloat(dr.freeIncrease || 0))
-                                    - (parseFloat(dr.sales || 0) + parseFloat(dr.staffMeal || 0) + parseFloat(dr.damaged || 0) + parseFloat(dr.transfer || 0) + parseFloat(dr.directTransfer || 0));
+                                dr.closeStock = (parseFloat(dr.openingStock || 0) + parseFloat(dr.received || 0) + parseFloat(dr.add || 0) + parseFloat(dr.canceled || 0))
+                                    - (parseFloat(dr.sales || 0) + parseFloat(dr.staffMeal || 0) + parseFloat(dr.damaged || 0) + parseFloat(dr.transfer || 0) + parseFloat(dr.directTransfer || 0) + parseFloat(dr.freeIncrease || 0));
                                 dLastClose = dr.closeStock;
                                 dedProd[dk] = dr;
                             });
@@ -355,8 +355,8 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
             sorted.forEach(dk => {
                 const d = { ...childDates[dk] };
                 if (lastClose !== null) d.openingStock = lastClose;
-                d.closeStock = (parseFloat(d.openingStock || 0) + parseFloat(d.received || 0) + parseFloat(d.add || 0) + parseFloat(d.canceled || 0) + parseFloat(d.freeIncrease || 0))
-                    - (parseFloat(d.sales || 0) + parseFloat(d.staffMeal || 0) + parseFloat(d.damaged || 0) + parseFloat(d.transfer || 0) + parseFloat(d.directTransfer || 0));
+                d.closeStock = (parseFloat(d.openingStock || 0) + parseFloat(d.received || 0) + parseFloat(d.add || 0) + parseFloat(d.canceled || 0))
+                    - (parseFloat(d.sales || 0) + parseFloat(d.staffMeal || 0) + parseFloat(d.damaged || 0) + parseFloat(d.transfer || 0) + parseFloat(d.directTransfer || 0) + parseFloat(d.freeIncrease || 0));
                 lastClose = d.closeStock;
                 childDates[dk] = d;
             });
@@ -386,7 +386,7 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                             totalFree += parseFloat(cRow.freeIncrease || 0);
                         }
                     });
-                    d.closeStock = open + received + totalAdd + totalCanceled + totalFree - (totalSales + totalStaffMeal + totalDamaged + transfer + directTransfer);
+                    d.closeStock = open + received + totalAdd + totalCanceled - (totalSales + totalStaffMeal + totalDamaged + transfer + directTransfer + totalFree);
                     parentLastClose = d.closeStock;
                     newParent[dKey] = d;
                 });
