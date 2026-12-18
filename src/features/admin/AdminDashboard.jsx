@@ -1674,7 +1674,7 @@ const handleSave = async (e) => {
                             )}
                         </div>
                     ) : (
-                        <DailyInventoryConstraint />
+                        <DailyInventoryConstraint orderTypes={orderTypes.filter(type => type.id !== 'WbAP06wLDRvZFTYUtkjU')} />
                     )}
                 </section>
             ) : (

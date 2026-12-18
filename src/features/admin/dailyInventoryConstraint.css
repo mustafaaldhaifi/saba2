@@ -3,6 +3,8 @@
 .daily-inventory-constraint p { color: #475569; line-height: 1.7; }
 .daily-inventory-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .daily-inventory-fields label { display: grid; gap: .5rem; font-weight: 600; }
+.daily-inventory-constraint .deadline-status { display: inline-block; margin: 0 0 .75rem; padding: .4rem .75rem; border-radius: 999px; background: #fef3c7; color: #92400e; font-weight: 700; }
+.daily-inventory-constraint .deadline-status-saved { background: #dcfce7; color: #166534; }
 .daily-inventory-error { color: #b91c1c !important; }
 .daily-inventory-success { color: #15803d !important; }
 @media (max-width: 640px) { .daily-inventory-fields { grid-template-columns: 1fr; } }
