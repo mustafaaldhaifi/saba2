@@ -7,7 +7,6 @@ import './dailyInventoryConstraint.css';
 
 const SETTING_ID = 'daily_inventory_deadline';
 const DAILY_TYPE_ID = 'daily_inventory';
-const settingIdForType = (typeId) => typeId === DAILY_TYPE_ID ? SETTING_ID : `order_deadline_${typeId}`;
 
 /**
  * Configure the shared deadline for every branch's daily inventory entry.
@@ -26,7 +25,12 @@ export default function DailyInventoryConstraint({ orderTypes = [] }) {
   const [readError, setReadError] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => onSnapshot(doc(db, 'settings', settingIdForType(selectedTypeId)), (snapshot) => {
+  useEffect(() => {
+    if (selectedTypeId !== DAILY_TYPE_ID) {
+      setLoading(false);
+      return undefined;
+    }
+    return onSnapshot(doc(db, 'settings', SETTING_ID), (snapshot) => {
     const current = snapshot.exists() ? snapshot.data() : null;
     setRule(current);
     setGraceDays(String(current?.graceDays ?? 1));
@@ -36,7 +40,8 @@ export default function DailyInventoryConstraint({ orderTypes = [] }) {
     setReadError(true);
     setError('تعذر تحميل إعداد المهلة. أعد فتح القسم.');
     setLoading(false);
-  }), [selectedTypeId]);
+    });
+  }, [selectedTypeId]);
 
   // STEP 2: A duration is the count of complete dates after the report date.
   const options = Array.from({ length: 31 }, (_, days) => days);
@@ -54,9 +59,7 @@ export default function DailyInventoryConstraint({ orderTypes = [] }) {
     setError('');
     setSaved(false);
     // STEP 1: The global setting is available only to the administrator.
-    const validType = selectedTypeId === DAILY_TYPE_ID || orderTypes.some(type =>
-      type.id === selectedTypeId && !/يومي|daily/i.test(type.name || ''));
-    if (!validType || auth.currentUser?.email?.toLowerCase() !== 'admin@saba321.com' || !Number.isInteger(days) || days < 0 || days > 30) {
+    if (selectedTypeId !== DAILY_TYPE_ID || auth.currentUser?.email?.toLowerCase() !== 'admin@saba321.com' || !Number.isInteger(days) || days < 0 || days > 30) {
       setError('تعذر حفظ المهلة. تحقق من صلاحية المدير والمدة المختارة.');
       return;
     }
@@ -64,15 +67,13 @@ export default function DailyInventoryConstraint({ orderTypes = [] }) {
     try {
       // STEP 2: A changed rule starts with today's date; older reports stay outside its scope.
       const effectiveFrom = getZonedDateTime().date;
-      await setDoc(doc(db, 'settings', settingIdForType(selectedTypeId)), withActivityId({
+      await setDoc(doc(db, 'settings', SETTING_ID), withActivityId({
         enabled: true,
         graceDays: days,
-        ...(selectedTypeId === DAILY_TYPE_ID
-          ? { effectiveFrom }
-          : { typeId: selectedTypeId }),
+        effectiveFrom,
         updatedAt: serverTimestamp(),
       }));
-      setRule({ enabled: true, graceDays: days, ...(selectedTypeId === DAILY_TYPE_ID ? { effectiveFrom } : {}) });
+      setRule({ enabled: true, graceDays: days, effectiveFrom });
       setSaved(true);
     } catch (saveError) {
       console.error('Unable to save daily inventory deadline:', saveError);
@@ -94,23 +95,23 @@ export default function DailyInventoryConstraint({ orderTypes = [] }) {
               <option key={type.id} value={type.id}>{type.name}</option>)}
           </select>
         </label>
-        <label>المهلة بعد تاريخ الطلبية
+        {selectedTypeId === DAILY_TYPE_ID && <label>المهلة بعد تاريخ الطلبية
           <select className="input-field" value={graceDays} onChange={(event) => { setGraceDays(event.target.value); setSaved(false); }} disabled={loading || saving}>
             {options.map((value) => <option key={value} value={value}>{value === 0 ? 'بدون يوم إضافي' : `${value} ${value === 1 ? 'يوم' : 'أيام'}`}</option>)}
           </select>
-        </label>
+        </label>}
       </div>
+      {selectedTypeId === DAILY_TYPE_ID ? <>
       <p className={`deadline-status ${rule?.enabled && !loading && !readError ? 'deadline-status-saved' : ''}`} role="status">
         {loading ? 'جارٍ التحقق من القيد...' : readError ? 'تعذر التحقق من حالة القيد' : rule?.enabled ? '✓ تمت إضافة القيد لهذا النوع' : 'لم تتم إضافة قيد لهذا النوع بعد'}
       </p>
-      {selectedTypeId === DAILY_TYPE_ID ? <>
         <p>تنطبق المهلة على جميع الفروع. تُقبل الطلبية حتى نهاية آخر يوم في المهلة بتوقيت الرياض، ويُحظر الفرع من اليوم التالي إذا لم يُدخلها.</p>
         <p>مثال: طلبية بتاريخ 2026-11-15 تُقبل حتى نهاية {exampleLastDay}؛ يبدأ الحظر في {exampleBanDay} إذا لم تُدخل.</p>
-      </> : <p>يمكن تحديد مهلة مستقلة لهذا النوع. يُحفظ الإعداد الآن، ويُطبّق تعطيل أزرار التواريخ في الفرع في المرحلة التالية.</p>}
-      {rule?.enabled && <p role="status">المهلة المحفوظة: {rule.graceDays === 0 ? 'بدون يوم إضافي' : `${rule.graceDays} ${rule.graceDays === 1 ? 'يوم' : 'أيام'}`} {selectedTypeId === DAILY_TYPE_ID ? `لجميع الفروع. يبدأ احتسابها من ${rule.effectiveFrom}.` : 'لهذا النوع.'}</p>}
+      {rule?.enabled && <p role="status">المهلة المحفوظة: {rule.graceDays === 0 ? 'بدون يوم إضافي' : `${rule.graceDays} ${rule.graceDays === 1 ? 'يوم' : 'أيام'}`} لجميع الفروع. يبدأ احتسابها من {rule.effectiveFrom}.</p>}
       {error && <p role="alert" className="daily-inventory-error">{error}</p>}
-      {saved && <p role="status" className="daily-inventory-success">{selectedTypeId === DAILY_TYPE_ID ? 'تم حفظ المهلة لجميع الفروع.' : 'تم حفظ مهلة هذا النوع.'}</p>}
+      {saved && <p role="status" className="daily-inventory-success">تم حفظ المهلة لجميع الفروع.</p>}
       <button type="submit" className="btn btn-primary" disabled={loading || saving}>{saving ? 'جارٍ الحفظ...' : 'حفظ المهلة'}</button>
+      </> : <p className="deadline-status deadline-status-saved" role="status">✓ قيد ثابت: تُسجّل الكميات المطلوبة في اليوم السابق لتاريخ الطلبية أو في يومها فقط. تبقى حالة الاستلام متاحة بعد ذلك.</p>}
     </form>
   </div>;
 }
