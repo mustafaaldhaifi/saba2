@@ -1,0 +1,95 @@
+@media (max-width: 768px) {
+  .correction-table-scroll {
+    max-width: 100%;
+    max-height: 55vh;
+    overflow: auto;
+    position: relative;
+    overscroll-behavior: contain;
+  }
+
+  .correction-main-table,
+  .correction-deductions-table {
+    border-collapse: separate !important;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+
+  .correction-main-table :is(th, td),
+  .correction-deductions-table :is(th, td) {
+    box-sizing: border-box;
+  }
+
+  .correction-main-table { min-width: 1200px; }
+  .correction-deductions-table { min-width: 1050px; }
+
+  .correction-main-table thead th,
+  .correction-deductions-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+
+  .correction-main-table thead th:nth-child(1),
+  .correction-main-table tbody .correction-date {
+    position: sticky;
+    right: 0;
+    width: 92px;
+    min-width: 92px;
+    z-index: 2;
+    background: #f8fafc;
+  }
+
+  .correction-main-table thead th:nth-child(2),
+  .correction-main-table tbody .correction-product {
+    position: sticky;
+    right: 92px;
+    width: 115px;
+    min-width: 115px;
+    z-index: 2;
+    background: #f8fafc;
+  }
+
+  .correction-main-table thead th:nth-child(3),
+  .correction-main-table tbody .correction-opening {
+    position: sticky;
+    right: 207px;
+    width: 95px;
+    min-width: 95px;
+    z-index: 2;
+    background: #ecfdf5;
+  }
+
+  .correction-main-table thead th:last-child,
+  .correction-main-table tbody .correction-remaining,
+  .correction-deductions-table :is(th, td):last-child {
+    position: sticky;
+    left: 0;
+    width: 95px;
+    min-width: 95px;
+    z-index: 2;
+    background: #fff7ed;
+  }
+
+  .correction-deductions-table :is(th, td):nth-child(1) {
+    position: sticky;
+    right: 0;
+    width: 100px;
+    min-width: 100px;
+    z-index: 2;
+    background: #f8fafc;
+  }
+
+  .correction-deductions-table :is(th, td):nth-child(2) {
+    position: sticky;
+    right: 100px;
+    width: 95px;
+    min-width: 95px;
+    z-index: 2;
+    background: #ecfdf5;
+  }
+
+  .correction-main-table thead th:is(:nth-child(1), :nth-child(2), :nth-child(3), :last-child),
+  .correction-deductions-table thead th:is(:nth-child(1), :nth-child(2), :last-child) {
+    z-index: 5;
+  }
+}

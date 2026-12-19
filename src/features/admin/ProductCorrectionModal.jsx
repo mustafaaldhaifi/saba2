@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, getDocs, getDoc, doc, runTransaction, Timestamp, serverTimestamp, orderBy, arrayUnion } from "../../config/scopedFirestore.js";
 import { db } from '../../config/firebase';
 import * as XLSX from 'xlsx';
+import './ProductCorrectionModal.css';
 
 const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProducts, onClose }) => {
     const [startDate, setStartDate] = useState(new Date().toISOString().substring(0, 10));
@@ -694,8 +695,8 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                         const tdStyle = (extra = {}) => ({ padding: '6px', border: '1px solid #f1f5f9', textAlign: 'center', fontSize: '12px', verticalAlign: 'middle', ...extra });
 
                         return (
-                            <div style={{ border: '2px solid #e2e8f0', borderRadius: '12px' }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '1200px', }}>
+                            <div className="correction-table-scroll" style={{ border: '2px solid #e2e8f0', borderRadius: '12px' }}>
+                                <table className="correction-main-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '1200px', }}>
                                     <thead>
                                         <tr>
                                             <th style={thStyle()}>التاريخ</th>
@@ -719,9 +720,9 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                                                 if (!parentRow) return null;
                                                 return (
                                                     <tr key={dateKey} style={{ backgroundColor: bgRow, borderBottom: '1px solid #e2e8f0' }}>
-                                                        <td style={tdStyle({ fontWeight: '600', color: '#475569', whiteSpace: 'nowrap', backgroundColor: bgRow })}>{new Date(dateKey).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })}</td>
-                                                        <td style={tdStyle({ fontWeight: 'bold', color: '#15803d', backgroundColor: '#ecfdf5' })}>{product?.name}</td>
-                                                        <td style={tdStyle({ fontWeight: 'bold', backgroundColor: '#ecfdf5', color: '#15803d' })}>{parentRow.openingStock}</td>
+                                                        <td className="correction-date" style={tdStyle({ fontWeight: '600', color: '#475569', whiteSpace: 'nowrap', backgroundColor: bgRow })}>{new Date(dateKey).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })}</td>
+                                                        <td className="correction-product" style={tdStyle({ fontWeight: 'bold', color: '#15803d', backgroundColor: '#ecfdf5' })}>{product?.name}</td>
+                                                        <td className="correction-opening" style={tdStyle({ fontWeight: 'bold', backgroundColor: '#ecfdf5', color: '#15803d' })}>{parentRow.openingStock}</td>
                                                         <td style={tdStyle({ backgroundColor: '#f0f9ff' })}>
                                                             <input type="number" value={parentRow.received ?? 0} onChange={(e) => handleInputChange(dateKey, 'received', e.target.value)}
                                                                 style={{ width: '65px', padding: '5px', border: '1px solid #bae6fd', borderRadius: '6px', textAlign: 'center', fontWeight: 'bold', color: '#0369a1' }} />
@@ -740,7 +741,7 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                                                                     style={{ width: '65px', padding: '5px', border: '1px solid #e2e8f0', borderRadius: '6px', textAlign: 'center' }} />
                                                             </td>
                                                         ))}
-                                                        <td style={tdStyle({ backgroundColor: '#fff7ed', fontWeight: '800', color: 'hsl(var(--color-primary))', fontSize: '14px' })}>{parentRow.closeStock}</td>
+                                                        <td className="correction-remaining" style={tdStyle({ backgroundColor: '#fff7ed', fontWeight: '800', color: 'hsl(var(--color-primary))', fontSize: '14px' })}>{parentRow.closeStock}</td>
                                                     </tr>
                                                 );
                                             }
@@ -754,17 +755,17 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
 
                                                         {/* Date — rowspan */}
                                                         {isFirst && (
-                                                            <td rowSpan={childProducts.length} style={tdStyle({ fontWeight: '600', color: '#475569', whiteSpace: 'nowrap', backgroundColor: bgRow, borderBottom: '2px solid #e2e8f0' })}>
+                                                            <td className="correction-date" rowSpan={childProducts.length} style={tdStyle({ fontWeight: '600', color: '#475569', whiteSpace: 'nowrap', backgroundColor: bgRow, borderBottom: '2px solid #e2e8f0' })}>
                                                                 {new Date(dateKey).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })}
                                                             </td>
                                                         )}
 
                                                         {/* Child name */}
-                                                        <td style={tdStyle({ fontWeight: '600', color: '#334155', backgroundColor: '#f8fafc', whiteSpace: 'nowrap' })}>{child.name}</td>
+                                                        <td className="correction-product" style={tdStyle({ fontWeight: '600', color: '#334155', backgroundColor: '#f8fafc', whiteSpace: 'nowrap' })}>{child.name}</td>
 
                                                         {/* الموجود — rowspan, from parent */}
                                                         {isFirst && (
-                                                            <td rowSpan={childProducts.length} style={tdStyle({ fontWeight: 'bold', fontSize: '15px', backgroundColor: '#ecfdf5', color: '#15803d', borderBottom: '2px solid #e2e8f0' })}>
+                                                            <td className="correction-opening" rowSpan={childProducts.length} style={tdStyle({ fontWeight: 'bold', fontSize: '15px', backgroundColor: '#ecfdf5', color: '#15803d', borderBottom: '2px solid #e2e8f0' })}>
                                                                 {parentRow ? parentRow.openingStock : '—'}
                                                             </td>
                                                         )}
@@ -820,7 +821,7 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
 
                                                         {/* المتبقي — rowspan, from parent */}
                                                         {isFirst && (
-                                                            <td rowSpan={childProducts.length} style={tdStyle({ fontWeight: '800', fontSize: '15px', backgroundColor: '#fff7ed', color: 'hsl(var(--color-primary))', borderBottom: '2px solid #e2e8f0' })}>
+                                                            <td className="correction-remaining" rowSpan={childProducts.length} style={tdStyle({ fontWeight: '800', fontSize: '15px', backgroundColor: '#fff7ed', color: 'hsl(var(--color-primary))', borderBottom: '2px solid #e2e8f0' })}>
                                                                 {parentRow ? parentRow.closeStock : '—'}
                                                             </td>
                                                         )}
@@ -848,7 +849,8 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                                         <div style={{ padding: '8px 12px', backgroundColor: '#f8fafc', fontWeight: 'bold', fontSize: '14px', borderBottom: '1px solid #f1f5f9' }}>
                                             {deductionsData[dedId][Object.keys(deductionsData[dedId])[0]]?._name || 'منتج خصم'}
                                         </div>
-                                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', textAlign: 'center' }}>
+                                        <div className="correction-table-scroll">
+                                        <table className="correction-deductions-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', textAlign: 'center' }}>
                                             <thead style={{ backgroundColor: '#fcfdfe' }}>
                                                 <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
                                                     <th style={{ padding: '10px', borderLeft: '1px solid #f1f5f9' }}>التاريخ</th>
@@ -893,6 +895,7 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                                                 ))}
                                             </tbody>
                                         </table>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
