@@ -649,7 +649,7 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
 
     return (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.7)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 2000, backdropFilter: 'blur(5px)' }}>
-            <div style={{ backgroundColor: 'white', padding: '2rem', borderRadius: '15px', width: '95%', maxWidth: '1200px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', direction: 'rtl', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
+            <div className="correction-modal-panel" style={{ backgroundColor: 'white', padding: '2rem', borderRadius: '15px', width: '95%', maxWidth: '1200px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', direction: 'rtl', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '2px solid #f1f5f9', paddingBottom: '1rem' }}>
                     <h3 style={{ margin: 0, color: '#1e293b', fontSize: '1.5rem', fontWeight: '800' }}>
@@ -695,7 +695,12 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                         const tdStyle = (extra = {}) => ({ padding: '6px', border: '1px solid #f1f5f9', textAlign: 'center', fontSize: '12px', verticalAlign: 'middle', ...extra });
 
                         return (
-                            <div className="correction-table-scroll" style={{ border: '2px solid #e2e8f0', borderRadius: '12px' }}>
+                            <div className="correction-main-section" style={{ border: '2px solid #e2e8f0', borderRadius: '12px' }}>
+                                <div className="correction-main-caption">
+                                    <strong>بيانات المنتج الرئيسي: {product?.name}</strong>
+                                    <span>مرّر الجدول أفقيًا لعرض وتعديل بقية الحقول</span>
+                                </div>
+                                <div className="correction-table-scroll">
                                 <table className="correction-main-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '1200px', }}>
                                     <thead>
                                         <tr>
@@ -831,6 +836,7 @@ const ProductCorrectionModal = ({ branchId, productId, typeId, product, allProdu
                                         })}
                                     </tbody>
                                 </table>
+                                </div>
                             </div>
                         );
                     })()}

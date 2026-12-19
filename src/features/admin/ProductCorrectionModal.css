@@ -1,5 +1,18 @@
 @media (max-width: 768px) {
+  .correction-modal-panel {
+    box-sizing: border-box;
+    width: 100% !important;
+    padding: 10px !important;
+  }
+
+  .correction-main-section {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+  }
+
   .correction-table-scroll {
+    width: 100%;
     max-width: 100%;
     max-height: 55vh;
     overflow: auto;
@@ -33,18 +46,8 @@
   .correction-main-table tbody .correction-date {
     position: sticky;
     right: 0;
-    width: 92px;
-    min-width: 92px;
-    z-index: 2;
-    background: #f8fafc;
-  }
-
-  .correction-main-table thead th:nth-child(2),
-  .correction-main-table tbody .correction-product {
-    position: sticky;
-    right: 92px;
-    width: 115px;
-    min-width: 115px;
+    width: 72px;
+    min-width: 72px;
     z-index: 2;
     background: #f8fafc;
   }
@@ -52,9 +55,9 @@
   .correction-main-table thead th:nth-child(3),
   .correction-main-table tbody .correction-opening {
     position: sticky;
-    right: 207px;
-    width: 95px;
-    min-width: 95px;
+    right: 72px;
+    width: 76px;
+    min-width: 76px;
     z-index: 2;
     background: #ecfdf5;
   }
@@ -64,8 +67,8 @@
   .correction-deductions-table :is(th, td):last-child {
     position: sticky;
     left: 0;
-    width: 95px;
-    min-width: 95px;
+    width: 76px;
+    min-width: 76px;
     z-index: 2;
     background: #fff7ed;
   }
@@ -73,23 +76,45 @@
   .correction-deductions-table :is(th, td):nth-child(1) {
     position: sticky;
     right: 0;
-    width: 100px;
-    min-width: 100px;
+    width: 72px;
+    min-width: 72px;
     z-index: 2;
     background: #f8fafc;
   }
 
   .correction-deductions-table :is(th, td):nth-child(2) {
     position: sticky;
-    right: 100px;
-    width: 95px;
-    min-width: 95px;
+    right: 72px;
+    width: 76px;
+    min-width: 76px;
     z-index: 2;
     background: #ecfdf5;
   }
 
-  .correction-main-table thead th:is(:nth-child(1), :nth-child(2), :nth-child(3), :last-child),
+  .correction-main-table thead th:is(:nth-child(1), :nth-child(3), :last-child),
   .correction-deductions-table thead th:is(:nth-child(1), :nth-child(2), :last-child) {
     z-index: 5;
+  }
+
+  .correction-main-table .correction-date,
+  .correction-deductions-table :is(th, td):nth-child(1) {
+    font-size: 10px !important;
+  }
+
+  .correction-main-caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 9px 12px;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 13px;
+  }
+
+  .correction-main-caption span {
+    color: #64748b;
+    font-size: 11px;
   }
 }
