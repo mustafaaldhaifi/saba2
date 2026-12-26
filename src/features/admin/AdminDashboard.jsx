@@ -1,5 +1,5 @@
 import { activityStorage } from '../../config/activityStorage.js';
-import { withActivityId } from '../../config/activity.js';
+import { currentActivityId, withActivityId } from '../../config/activity.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../layouts/DashboardLayout';
@@ -276,14 +276,15 @@ const AdminDashboard = () => {
 
             try {
                 // Check ProductUpdates from Server
-                const updateDocRef = doc(db, "productUpdates", `${productCity}_${selectedOrderType}`);
+                const updateDocId = `${currentActivityId()}_${productCity}_${selectedOrderType}`;
+                const updateDocRef = doc(db, "productUpdates", updateDocId);
                 const updateSnap = await getDoc(updateDocRef);
 
                 const serverValues = updateSnap.exists() ? updateSnap.data() : null;
                 const serverLastUpdate = serverValues?.updatedAt?.toMillis() || 0;
                 const localLastSync = cachedData?.lastSync || 0;
 
-                if (!cachedData || serverLastUpdate > localLastSync) {
+                if (!cachedData || !updateSnap.exists() || serverLastUpdate > localLastSync) {
                     if (!cachedData) setLoadingProducts(true);
 
                     const productsRef = collection(db, "products");
@@ -706,7 +707,7 @@ const AdminDashboard = () => {
     const triggerUpdate = async (city, typeId) => {
         try {
             // Use deterministic ID to avoid query sorting issues and ensure single source of truth
-            const docId = `${city}_${typeId}`;
+            const docId = `${currentActivityId()}_${city}_${typeId}`;
             await setDoc(doc(db, "productUpdates", docId), withActivityId({
                 city,
                 typeId,
