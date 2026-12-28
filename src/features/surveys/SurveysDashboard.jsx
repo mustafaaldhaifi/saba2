@@ -1,7 +1,9 @@
+import { flushSync } from 'react-dom';
+import { withInventoryHistory } from './inventoryHistory.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import { RESPONSE_STATUS, SURVEY_STATUS, formatMonth, getCurrentMonth } from './surveyConstants';
-import { createSurvey, deleteSurveyMonth, deleteSurveyPermanently, getBranches, getResponsesForSurvey, getSurveyAccessOverrides, getSurveys, resetBranchSurveyResponse, updateSurvey, updateSurveyStatus } from './surveyService';
+import { loadInventoryWeek, createSurvey, deleteSurveyMonth, deleteSurveyPermanently, getBranches, getResponsesForSurvey, getSurveyAccessOverrides, getSurveys, resetBranchSurveyResponse, updateSurvey, updateSurveyStatus } from './surveyService';
 import { auth } from '../../config/firebase';
 import SurveyEditor from './SurveyEditor';
 import SurveyResponseDetailsModal from './SurveyResponseDetailsModal';
@@ -32,6 +34,7 @@ const SurveysDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [responsesLoading, setResponsesLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [inventoryPdf, setInventoryPdf] = useState(null);
   const [selectedResponse, setSelectedResponse] = useState(null);
   const [selectedCell, setSelectedCell] = useState(null);
   const [exportMonth, setExportMonth] = useState(getCurrentMonth());
@@ -210,19 +213,29 @@ const SurveysDashboard = () => {
     }
   };
 
+  const prepareInventoryExport = () => {
+    const ids = new Set(exportBranches.map((branch) => branch.id));
+    return Promise.all(responses
+      .filter((item) => item.occurrenceDate === selectedExportDate && ids.has(item.branchId))
+      .map((item) => withInventoryHistory(selectedSurvey, item, responses, loadInventoryWeek, exportInventoryColumnIds)));
+  };
+
   /**
    * Exports the selected inventory date and fields in one PDF.
-   * 1. Require the chosen occurrence, branches, and inventory columns.
+   * 1. Validate the selection and fill missing weekly fields for selected branches.
    * 2. Render the prepared single-date PDF and save it with the date in its name.
    */
   const exportInventoryPdf = async () => {
-    // STEP 1: Do not export the month when the user selected one occurrence.
+    // STEP 1: Prepare only the chosen occurrence and selected columns.
     if (!selectedSurvey || selectedSurvey.kind !== 'inventory' || !selectedExportDate ||
-        !exportBranches.length || !exportInventoryColumnIds.length || !pdfRef.current) return;
+        !exportBranches.length || !exportInventoryColumnIds.length) return;
     try {
       setExporting(true);
       const { default: html2pdf } = await import('html2pdf.js');
-      // STEP 2: The hidden PDF document already contains only the selected date and fields.
+      const prepared = await prepareInventoryExport();
+      // STEP 2: Commit the selected snapshot before html2pdf reads the DOM.
+      flushSync(() => setInventoryPdf({ survey: selectedSurvey, month: selectedExportMonth, date: selectedExportDate,
+        branches: exportBranches, responses: prepared, inventoryFieldIds: exportInventoryColumnIds }));
       const filename = `جرد_${selectedSurvey.title}_${selectedExportDate}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
       await html2pdf().set({
         margin: [8, 8, 8, 8], filename,
@@ -233,21 +246,21 @@ const SurveysDashboard = () => {
       }).from(pdfRef.current).save();
       setMessage(`تم تصدير ${exportBranches.length} فرع في ملف PDF لموعد ${selectedExportDate}.`);
     } catch (error) { setMessage('تعذر إنشاء ملف PDF.'); console.error(error); }
-    finally { setExporting(false); }
+    finally { setInventoryPdf(null); setExporting(false); }
   };
 
   /**
    * Export the selected inventory date with worksheets grouped by field or branch.
-   * 1. Reject an incomplete selection and build one workbook from loaded answers.
+   * 1. Validate the selection and build the workbook with weekly history.
    * 2. Save the workbook or report an export error.
    */
   const exportInventoryExcel = async () => {
-    // STEP 1: Branches and a survey occurrence are required for a useful file.
+    // STEP 1: Load missing history only for selected branches and fields.
     if (!selectedSurvey || !selectedExportDate || !exportBranches.length || !exportInventoryColumnIds.length) return;
     try {
       setExporting(true);
       const workbook = await createSurveyInventoryWorkbook({
-        survey: selectedSurvey, date: selectedExportDate, branches: exportBranches, responses,
+        survey: selectedSurvey, date: selectedExportDate, branches: exportBranches, responses: await prepareInventoryExport(),
         selectedColumnIds: exportInventoryColumnIds, pageType: exportPageType,
       });
       // STEP 2: Save one Excel file containing the selected worksheet arrangement.
@@ -408,8 +421,8 @@ const SurveysDashboard = () => {
         {selectedExportMonth && selectedExportMonth !== getCurrentMonth() && responses.some((response) => getResponseMonth(response) === selectedExportMonth) && <button type="button" className="btn survey-danger" onClick={removeMonth}>حذف إجابات هذا الشهر نهائياً</button>}
       </div>
     </section>}
-    {selectedSurvey && selectedExportMonth && selectedExportDate && exportBranches.length > 0 && exportFormat === 'pdf' && <div className="survey-pdf-host" aria-hidden="true">{selectedSurvey.kind === 'inventory' ? <div ref={pdfRef}><SurveyPdfDocument survey={selectedSurvey} month={selectedExportMonth} date={selectedExportDate} branches={exportBranches} responses={responses} inventoryFieldIds={exportInventoryColumnIds} /></div> : selectedExportQuestions.map((question) => <div key={question.id} ref={(node) => { if (node) fieldPdfRefs.current.set(question.id, node); else fieldPdfRefs.current.delete(question.id); }}><SurveyFieldPdfDocument survey={selectedSurvey} question={question} date={selectedExportDate} branches={exportBranches} responses={responses} /></div>)}</div>}
-    {selectedResponse && selectedSurvey && (selectedSurvey.kind === 'inventory' ? <InventoryResponseModal key={selectedResponse.response.id} response={selectedResponse.response} branch={selectedResponse.branch} onClose={() => setSelectedResponse(null)} onUpdated={(updated, message) => { setResponses((current) => current.map((item) => item.id === updated.id ? updated : item)); setSelectedResponse((current) => ({ ...current, response: updated })); if (message) setMessage(message); }} /> : <SurveyResponseDetailsModal key={selectedResponse.response.id} response={selectedResponse.response} branch={selectedResponse.branch} survey={selectedSurvey} onClose={() => setSelectedResponse(null)} onUpdated={(updated) => { setResponses((current) => current.map((item) => item.id === updated.id ? updated : item)); setSelectedResponse({ ...selectedResponse, response: updated }); setMessage('تم تصحيح إجابة الفرع وحفظ سجل التعديل.'); }} />)}
+    {selectedSurvey && selectedExportMonth && selectedExportDate && exportBranches.length > 0 && exportFormat === 'pdf' && <div className="survey-pdf-host" aria-hidden="true">{selectedSurvey.kind === 'inventory' ? inventoryPdf && <div ref={pdfRef}><SurveyPdfDocument {...inventoryPdf} /></div> : selectedExportQuestions.map((question) => <div key={question.id} ref={(node) => { if (node) fieldPdfRefs.current.set(question.id, node); else fieldPdfRefs.current.delete(question.id); }}><SurveyFieldPdfDocument survey={selectedSurvey} question={question} date={selectedExportDate} branches={exportBranches} responses={responses} /></div>)}</div>}
+    {selectedResponse && selectedSurvey && (selectedSurvey.kind === 'inventory' ? <InventoryResponseModal survey={selectedSurvey} responses={responses} key={selectedResponse.response.id} response={selectedResponse.response} branch={selectedResponse.branch} onClose={() => setSelectedResponse(null)} onUpdated={(updated, message) => { setResponses((current) => current.map((item) => item.id === updated.id ? updated : item)); setSelectedResponse((current) => ({ ...current, response: updated })); if (message) setMessage(message); }} /> : <SurveyResponseDetailsModal key={selectedResponse.response.id} response={selectedResponse.response} branch={selectedResponse.branch} survey={selectedSurvey} onClose={() => setSelectedResponse(null)} onUpdated={(updated) => { setResponses((current) => current.map((item) => item.id === updated.id ? updated : item)); setSelectedResponse({ ...selectedResponse, response: updated }); setMessage('تم تصحيح إجابة الفرع وحفظ سجل التعديل.'); }} />)}
   </DashboardLayout>;
 };
 

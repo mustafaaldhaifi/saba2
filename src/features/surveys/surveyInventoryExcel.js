@@ -1,5 +1,8 @@
 export const INVENTORY_EXPORT_FIELDS = [
   { id: 'weeklyDailyExcess', label: 'الكميات الفائضة اليومية', value: (answer) => answer ? answer.weeklyDailyExcess ?? 0 : null },
+  { id: 'previousWeekDifference', label: 'فارق الأسبوع السابق', value: (answer) => answer ? answer.previousWeekDifference ?? '—' : null },
+  { id: 'weeklyDamaged', label: 'الكميات التالفة اليومية', value: (answer) => answer?.weeklyDamaged ?? null },
+  { id: 'weeklyFreeIncrease', label: 'كميات تعويض زبون اليومية', value: (answer) => answer?.weeklyFreeIncrease ?? null },
   { id: 'expectedQuantity', label: 'رصيد الجرد', value: (answer) => answer?.expectedQuantity ?? null },
   { id: 'actualQuantity', label: 'الموجود الفعلي', value: (answer) => answer?.actualQuantity ?? null },
   { id: 'difference', label: 'الفارق', value: (answer) => answer?.difference ?? null },
@@ -17,7 +20,7 @@ const productNameKey = (name) => String(name || '').normalize('NFKC')
  * 1. Match the chosen date's responses and find names repeated inside one branch.
  * 2. Align products across branches by normalized name, preserving local name collisions.
  * 3. Add a sheet per branch with selected fields, or keep a sheet per field with branch columns.
- * 4. Preserve missing-response status and format each sheet for right-to-left reading.
+ * 4. Preserve missing-response status and format signed differences as numeric cells.
  */
 export const createSurveyInventoryWorkbook = async ({ survey, date, branches, responses, selectedColumnIds = INVENTORY_EXPORT_FIELDS.map((field) => field.id), pageType = 'fields' }) => {
   // STEP 1: Product document IDs can differ by city, so detect ambiguous local names first.
@@ -64,7 +67,9 @@ export const createSurveyInventoryWorkbook = async ({ survey, date, branches, re
   // STEP 3: Group worksheets by branch or by field without changing the selected answers.
   const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
+  const signedFormat = '"+"General;"-"General;0';
   if (pageType === 'branches') {
+    const previousIndex = fields.findIndex((field) => field.id === 'previousWeekDifference');
     const usedSheetNames = new Set();
     for (const branch of branches) {
       // NOTE: Excel worksheet names have a 31-character limit and must be unique.
@@ -94,7 +99,8 @@ export const createSurveyInventoryWorkbook = async ({ survey, date, branches, re
       sheet.addRow(['حالة الإجابة', status]);
       for (const product of productRows.filter((item) => item.answersByBranch.has(branch.id))) {
         const answer = product.answersByBranch.get(branch.id);
-        sheet.addRow([product.name, ...fields.map((field) => field.value(answer))]);
+        const row = sheet.addRow([product.name, ...fields.map((field) => field.value(answer))]);
+        if (previousIndex >= 0) row.getCell(previousIndex + 2).numFmt = signedFormat;
       }
       sheet.getColumn(1).width = 30;
       fields.forEach((field, index) => { sheet.getColumn(index + 2).width = field.id === 'reason' ? 36 : 22; });
@@ -121,8 +127,11 @@ export const createSurveyInventoryWorkbook = async ({ survey, date, branches, re
       return response?.status === 'submitted' ? 'تم الإرسال' : response?.status === 'draft' ? 'مسودة' : response ? 'توجد إجابة' : 'لا توجد إجابة';
     })]);
     for (const product of productRows) {
-      sheet.addRow([product.name, ...branches.map((branch) =>
+      const row = sheet.addRow([product.name, ...branches.map((branch) =>
         field.value(product.answersByBranch.get(branch.id)))]);
+      if (field.id === 'previousWeekDifference') row.eachCell((cell, column) => {
+        if (column > 1) cell.numFmt = signedFormat;
+      });
     }
     sheet.getColumn(1).width = 30;
     branches.forEach((_, index) => { sheet.getColumn(index + 2).width = field.id === 'reason' ? 36 : 22; });

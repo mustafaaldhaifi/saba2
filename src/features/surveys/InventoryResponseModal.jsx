@@ -1,6 +1,7 @@
+import { signedDifference, withInventoryHistory } from './inventoryHistory.js';
 import { useEffect, useRef, useState } from 'react';
 import { auth } from '../../config/firebase';
-import { changeInventoryProductAnswer, deleteDuplicateInventoryRecord, transferInventoryDifference } from './surveyService';
+import { loadInventoryWeek, changeInventoryProductAnswer, deleteDuplicateInventoryRecord, transferInventoryDifference } from './surveyService';
 import { deleteDuplicateOpeningStock, getDuplicateOpeningStocks } from './openingStockDuplicates';
 import { canTransferInventoryDifference } from './inventoryTransferMath';
 
@@ -8,7 +9,7 @@ const duplicateRecordTime = (millis) => millis
   ? new Intl.DateTimeFormat('ar-SA', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Riyadh' }).format(new Date(millis))
   : 'غير مسجل';
 
-const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
+const InventoryResponseModal = ({ response, branch, survey, responses, onClose, onUpdated }) => {
   const [editingId, setEditingId] = useState('');
   const [actual, setActual] = useState('');
   const [reason, setReason] = useState('');
@@ -18,6 +19,14 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
   const [loadingOpeningDuplicates, setLoadingOpeningDuplicates] = useState(false);
   const [openingLoadError, setOpeningLoadError] = useState('');
   const menuRef = useRef(null);
+  const [history, setHistory] = useState(null);
+  useEffect(() => {
+    let active = true;
+    withInventoryHistory(survey, response, responses, loadInventoryWeek)
+      .then((result) => { if (active) setHistory(result.inventoryAnswers); })
+      .catch(() => { if (active) setError('تعذر تحميل بيانات الأسبوع السابق.'); });
+    return () => { active = false; };
+  }, [survey, response, responses]);
   const entries = Object.entries(response.inventoryAnswers || {});
   const [selectedIds, setSelectedIds] = useState([]);
   const [targetField, setTargetField] = useState('add');
@@ -266,7 +275,7 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
         {' '}{transferRun.finished} من {transferRun.total}، نجح {transferRun.succeeded}
         <progress value={transferRun.finished} max={transferRun.total} aria-label="تقدم ترحيل الأصناف" />
       </div>}
-      <div className="survey-table-wrap"><table className="survey-monitor-table"><thead><tr><th>تحديد</th><th>الصنف</th><th>رصيد الجرد</th><th>الكميات الفائضة اليومية</th><th>الموجود الفعلي</th><th>الفارق</th><th>الفائض المضاف للجرد</th><th>السبب</th><th>تاريخ الجرد</th><th>الترحيل</th><th>الإجراء</th></tr></thead><tbody>
+      <div className="survey-table-wrap"><table className="survey-monitor-table"><thead><tr><th>تحديد</th><th>الصنف</th><th>رصيد الجرد</th><th>الكميات الفائضة اليومية</th><th>الموجود الفعلي</th><th>الفارق</th><th>الفائض المضاف للجرد</th><th>السبب</th><th>تاريخ الجرد</th><th>فارق الأسبوع السابق</th><th>الكميات التالفة اليومية</th><th>كميات تعويض زبون اليومية</th><th>الترحيل</th><th>الإجراء</th></tr></thead><tbody>
         {entries.map(([productId, answer]) => <tr key={productId}>
           <td><input type="checkbox" aria-label={`تحديد ${answer.productName}`} disabled={busy || !transferableIds.includes(productId)}
             checked={selectedTransferable.includes(productId)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, productId] : current.filter((id) => id !== productId))} /></td>
@@ -275,6 +284,9 @@ const InventoryResponseModal = ({ response, branch, onClose, onUpdated }) => {
           <td>{editingId === productId && actual !== '' ? Number(actual) - Number(answer.expectedQuantity) - Number(answer.settledDifference ?? answer.appliedSurplus ?? 0) : answer.difference ?? '—'}</td><td>{answer.appliedSurplus ?? 0}</td>
           <td>{editingId === productId ? Number(actual) - Number(answer.expectedQuantity) - Number(answer.settledDifference ?? answer.appliedSurplus ?? 0) !== 0 && <input className="input-field" value={reason} onChange={(event) => setReason(event.target.value)} placeholder={Number(actual) - Number(answer.expectedQuantity) - Number(answer.settledDifference ?? answer.appliedSurplus ?? 0) < 0 ? 'سبب النقص' : 'سبب الزيادة'} /> : answer.reason || '—'}</td>
           <td>{answer.referenceDate || '—'}</td>
+          <td dir="ltr">{signedDifference((history?.[productId] ?? answer).previousWeekDifference)}</td>
+          <td>{(history?.[productId] ?? answer).weeklyDamaged ?? '—'}</td>
+          <td>{(history?.[productId] ?? answer).weeklyFreeIncrease ?? '—'}</td>
           <td>{transferRun?.statuses[productId]?.state === 'working' ? 'جارٍ الترحيل...' :
             transferRun?.statuses[productId]?.state === 'success' ? `اكتمل · ${transferRun.statuses[productId].targetDate}` :
             transferRun?.statuses[productId]?.state === 'failed' ? <span className="survey-transfer-failed">تعذر: {transferRun.statuses[productId].message}

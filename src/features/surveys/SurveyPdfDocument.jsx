@@ -1,3 +1,4 @@
+import { signedDifference } from './inventoryHistory.js';
 import { QUESTION_TYPES, RESPONSE_STATUS, formatMonth } from './surveyConstants';
 import { getZonedDateTime } from './surveySchedule';
 import { formatExpiryDate, isExpiredDate, normalizeExpiryDate } from './surveyDates';
@@ -5,15 +6,16 @@ import { getInventoryPdfFields, getSurveyPdfResponse } from './surveyPdfSelectio
 
 /**
  * Renders one response using the chosen inventory columns or survey questions.
- * 1. Limit inventory columns to the selected export fields.
+ * 1. Render selected inventory fields with explicit signs for prior differences.
  * 2. Otherwise show the questions available in this response snapshot.
  */
 const SurveyPdfAnswers = ({ response, survey, questionId, inventoryFieldIds }) => {
-  // STEP 1: Inventory PDF uses exactly the same field definitions as Excel.
+  // STEP 1: Use Excel field values and isolate signed differences from RTL text.
   if ((response.surveySnapshot?.kind || survey.kind) === 'inventory') {
     const fields = getInventoryPdfFields(inventoryFieldIds);
     return <table className="survey-pdf-workers"><thead><tr><th>الصنف</th>{fields.map((field) => <th key={field.id}>{field.label}</th>)}</tr></thead><tbody>{Object.entries(response.inventoryAnswers || {}).map(([id, answer]) => <tr key={id}><td>{answer.productName}</td>{fields.map((field) => {
       const value = field.value(answer);
+      if (field.id === 'previousWeekDifference') return <td key={field.id} dir="ltr">{signedDifference(value)}</td>;
       return <td key={field.id} className={field.id === 'difference' && Number(value) < 0 ? 'survey-pdf-alert' : undefined}>{value === null || value === '' ? '—' : value}</td>;
     })}</tr>)}</tbody></table>;
   }

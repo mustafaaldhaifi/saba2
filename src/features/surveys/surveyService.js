@@ -471,6 +471,15 @@ export const changeInventoryProductAnswer = async ({ responseId, productId, actu
   });
 };
 
+/** Read the seven report dates preceding the survey in the inventory timezone. */
+export const loadInventoryWeek = async (branchId, typeId, start, end) => {
+  const midnight = (date) => Timestamp.fromDate(new Date(`${date}T00:00:00+03:00`));
+  const reports = await getDocs(query(collection(db, 'dailyReports'),
+    where('branchId', '==', branchId), where('typeId', '==', typeId),
+    where('date', '>=', midnight(start)), where('date', '<', midnight(end))));
+  return reports.docs.map((report) => report.data());
+};
+
 /** Returns the calendar date used by daily inventory in Riyadh. */
 const inventoryDateKey = (timestamp) => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit',
